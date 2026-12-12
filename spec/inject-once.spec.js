@@ -24,6 +24,7 @@ let removedListeners = [];
 let counts = {executeScript: 0, insertCSS: 0};
 let cssCalls = [];
 let cssDeferred = null;
+let tabsGetCallback = null;
 let importCount = 0;
 
 function installChrome(options = {}) {
@@ -33,6 +34,7 @@ function installChrome(options = {}) {
   counts = {executeScript: 0, insertCSS: 0};
   cssCalls = [];
   cssDeferred = null;
+  tabsGetCallback = null;
 
   const chromeFake = {
     runtime: {
@@ -56,7 +58,20 @@ function installChrome(options = {}) {
       onUpdated: {addListener(fn) { updatedListeners.push(fn); }},
       onReplaced: {addListener(fn) { replacedListeners.push(fn); }},
       onRemoved: {addListener(fn) { removedListeners.push(fn); }},
-      get(tabId, callback) { callback({id: tabId, url: SITE_URL}); },
+      get(tabId, callback) {
+        if (Boolean(options.deferTabsGet)) {
+          /* Hold the callback so a tab update can land first. */
+          tabsGetCallback = () => callback({id: tabId, url: SITE_URL});
+          return;
+        }
+        if (Boolean(options.failTabsGet)) {
+          chromeFake.runtime.lastError = {message: `No tab with id: ${tabId}`};
+          callback(undefined);
+          chromeFake.runtime.lastError = undefined;
+          return;
+        }
+        callback({id: tabId, url: SITE_URL});
+      },
       sendMessage(tabId, message, options, callback) {
         /* No content script answers a ping in this document. */
         chromeFake.runtime.lastError = {
@@ -107,6 +122,9 @@ async function startWorker(options) {
     cssCalls: () => cssCalls,
     rejectFirstCSS(error = new Error('insertCSS failed')) {
       cssDeferred.reject(error);
+    },
+    runTabsGet() {
+      tabsGetCallback();
     },
     updated(status) {
       const changeInfo = {status};
@@ -226,5 +244,26 @@ describe('Background injects once per document', () => {
     await flush();
 
     expect(worker.counts()).toEqual({executeScript: 2, insertCSS: 2});
+  });
+
+  it('injects once when an update lands before the replaced tab is read',
+    async () => {
+      const worker = await startWorker({deferTabsGet: true});
+      worker.replaced(TAB_ID, 99);
+      /* The added tab reports a new document before tabs.get answers. */
+      worker.updated('loading');
+      await flush();
+      expect(worker.counts()).toEqual({executeScript: 1, insertCSS: 1});
+
+      worker.runTabsGet();
+      await flush();
+      expect(worker.counts()).toEqual({executeScript: 1, insertCSS: 1});
+    });
+
+  it('survives tabs.get reporting a gone tab', async () => {
+    const worker = await startWorker({failTabsGet: true});
+    expect(() => worker.replaced(TAB_ID, 99)).not.toThrow();
+    await flush();
+    expect(worker.counts()).toEqual({executeScript: 0, insertCSS: 0});
   });
 });

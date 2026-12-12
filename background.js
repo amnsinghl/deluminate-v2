@@ -8,6 +8,10 @@ import {
   getSiteSettings,
   setSiteScheme,
   getGlobalSettings,
+  getStoreRevision,
+  getWorkerGeneration,
+  isStoreReady,
+  whenStoreReady,
   isDisallowedUrl,
 } from './common.js';
 
@@ -78,39 +82,60 @@ async function injectTabCSS(tab) {
   }
 }
 
-function updateTabs() {
-  function initTabs(windows) {
-    for (const window of windows) {
-      for (const tab of window.tabs) {
-        const url = tab.url;
-        if (isDisallowedUrl(url)) {
-          continue;
-        }
-        const siteSettings = getSiteSettings(url);
-        const msg = {
-          'enabled': getEnabled(),
-          'scheme': Filter[siteSettings.filter],
-          'modifiers': [...siteSettings.mods].map(mod => Modifier[mod]),
-          'settings': getGlobalSettings()
-        };
-        chrome.tabs.sendMessage(tab.id, msg, {}, () => {
-          if (chrome.runtime.lastError) {
-            console.log(`Failed to communicate with tab ${JSON.stringify(tab)}: ${JSON.stringify(chrome.runtime.lastError)}`);
-          }
-        });
+// The state a page should paint, built only from a loaded settings snapshot.
+// The worker generation and revision tie the answer to that snapshot so the
+// page can ignore an answer that arrives after a newer one.
+function pageState(url) {
+  const siteSettings = getSiteSettings(url);
+  return {
+    'enabled': getEnabled(),
+    'scheme': Filter[siteSettings.filter],
+    'modifiers': [...siteSettings.mods].map(mod => Modifier[mod]),
+    'settings': getGlobalSettings(),
+    'generation': getWorkerGeneration(),
+    'revision': getStoreRevision(),
+  };
+}
+
+async function updateTabs() {
+  await whenStoreReady();
+  const revision = getStoreRevision();
+  let windows;
+  try {
+    windows = await chrome.windows.getAll({'populate': true});
+  } catch (err) {
+    console.log("Failed to list tabs for an update:", err);
+    return;
+  }
+  if (revision !== getStoreRevision()) {
+    // Settings changed while tabs were being listed. A newer update is on its
+    // way; sending this batch would overwrite the newer page state.
+    console.log(`Dropping stale tab update: revision ${revision} of ${getStoreRevision()}.`);
+    return;
+  }
+  for (const window of windows) {
+    for (const tab of window.tabs) {
+      const url = tab.url;
+      if (isDisallowedUrl(url)) {
+        continue;
       }
+      chrome.tabs.sendMessage(tab.id, pageState(url), {}, () => {
+        if (chrome.runtime.lastError) {
+          console.log(`Failed to communicate with tab ${JSON.stringify(tab)}: ${JSON.stringify(chrome.runtime.lastError)}`);
+        }
+      });
     }
   }
-
-  chrome.windows.getAll({'populate': true}, initTabs);
 };
 
-function toggleEnabled() {
+async function toggleEnabled() {
+  await whenStoreReady();
   setEnabled(!getEnabled());
   updateTabs();
 }
 
-function toggleSite(url) {
+async function toggleSite(url) {
+  await whenStoreReady();
   const defaultScheme = getSiteSettings();
   let scheme = getSiteSettings(url).filter;
   if (scheme != "normal") {
@@ -145,17 +170,17 @@ function messageDispatcher(request, sender, sendResponse) {
   }
   if (request['init']) {
     const url = sender.tab ? sender.tab.url : request['url'];
-    const siteSettings = getSiteSettings(url);
-    const msg = {
-      'enabled': getEnabled(),
-      'scheme': Filter[siteSettings.filter],
-      'modifiers': [...siteSettings.mods].map(mod => Modifier[mod]),
-      'settings': getGlobalSettings()
-    };
-    sendResponse(msg);
-  } else {
-    sendResponse();
+    if (!isStoreReady()) {
+      // A page wakes or reaches the worker on navigation. Answer only after
+      // one validated snapshot has loaded; answering now would send the
+      // guessed default and could invert a page whose stored setting is Off.
+      whenStoreReady().then(() => sendResponse(pageState(url)));
+      return true;
+    }
+    sendResponse(pageState(url));
+    return;
   }
+  sendResponse();
 }
 
 function init() {
@@ -216,6 +241,10 @@ function init() {
       console.log("Injecting content scripts.");
       await injectContentScripts();
       console.log("Deluminate is ready.");
+    } catch (err) {
+      // Leave the store unready: pages stay untouched rather than painting
+      // from guessed settings.
+      console.log("Failed to load settings:", err);
     } finally {
       asyncInitializing = false;
     }

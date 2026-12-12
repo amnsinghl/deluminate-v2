@@ -5,6 +5,24 @@ const DEFAULT_FILTER = DEFAULT_SCHEME.split("-").slice(1).join("-");
 const storeCache = {};
 let settings = new Settings(DEFAULT_FILTER);
 
+// Identifies this worker instance. The settings revision resets when the
+// worker restarts, so pages order snapshots by (generation, revision). Set
+// once per worker so it stays stable for its lifetime and later for a later
+// worker.
+const workerGeneration = Date.now();
+
+// Settings readiness. Handlers are registered at startup, but nothing may
+// answer a page from the guessed defaults below until one validated snapshot
+// has been read from storage.
+const storeState = {
+  ready: false,
+  revision: 0,
+};
+let readyWaiters = [];
+// Bumped whenever a newer settings state is requested or written. A storage
+// read that started earlier must not apply its result over a newer state.
+let latestStateRequest = 0;
+
 let migrationTask;
 async function migrateFromLocalStorage() {
   if (typeof chrome.offscreen == "undefined") {
@@ -123,14 +141,57 @@ export async function syncStore() {
 }
 
 export async function refreshStore() {
+  // Only the newest read may apply. An earlier read that resolves later would
+  // otherwise overwrite a newer snapshot or a newer local write.
+  const request = ++latestStateRequest;
   const items = await chrome.storage.local.get();
+  if (request !== latestStateRequest) {
+    return settings;
+  }
   Object.assign(storeCache, items);
-  settings = Settings.import(storeCache?.sites, DEFAULT_FILTER);
-  settings.import((await chrome.storage.local.get("sites"))["sites"] ?? []);
+  settings = Settings.import(items?.sites, DEFAULT_FILTER);
+  storeState.revision += 1;
+  markStoreReady();
   return settings;
 }
 
+function markStoreReady() {
+  if (storeState.ready) {
+    return;
+  }
+  storeState.ready = true;
+  const waiters = readyWaiters;
+  readyWaiters = [];
+  for (const waiter of waiters) {
+    waiter();
+  }
+}
+
+export function isStoreReady() {
+  return storeState.ready;
+}
+
+export function getStoreRevision() {
+  return storeState.revision;
+}
+
+export function getWorkerGeneration() {
+  return workerGeneration;
+}
+
+// Resolves once one validated settings snapshot has loaded. Callers that
+// answer a page must wait for this instead of using the default guess.
+export function whenStoreReady() {
+  if (storeState.ready) {
+    return Promise.resolve();
+  }
+  return new Promise(resolve => readyWaiters.push(resolve));
+}
+
 export function storeSet(key, value) {
+  // A local write supersedes any read that started before it.
+  latestStateRequest += 1;
+  storeState.revision += 1;
   storeCache[key] = value;
   return chrome.storage.local.set({[key]: value});
 }
@@ -140,6 +201,8 @@ export function $(id) {
 }
 
 export function getEnabled() {
+  // This default is a guess until the store is ready. Page answers must go
+  // through isStoreReady()/whenStoreReady() rather than trusting it.
   return storeCache?.enabled ?? true;
 }
 

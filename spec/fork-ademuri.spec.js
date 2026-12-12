@@ -68,6 +68,37 @@ async function loadStore(items) {
   await common.refreshStore();
 }
 
+/* Drive the worker's v1 migration: an offscreen document answers with the
+ * copied localStorage, the way migrate.js' sendResponse({localStorage}) does.
+ * migrateV1toV2 is not exported, so this is the only way in from a spec. */
+async function migrate(v1) {
+  installStorage({});
+  globalThis.chrome.offscreen = {
+    createDocument() {
+      return Promise.resolve();
+    },
+  };
+  globalThis.chrome.runtime.sendMessage = () =>
+    Promise.resolve({localStorage: v1});
+  await common.syncStore();
+}
+
+/* A stored row is [site, filter, ...mods]. v2 serializes a site with a
+ * trailing slash, so example.com is stored as example.com/. */
+function storedRow(domain) {
+  const row = store.sites.find(entry =>
+    entry[0] === domain || entry[0] === `${domain}/`);
+  if (!row) {
+    throw new Error(`no settings row for ${JSON.stringify(domain)}`);
+  }
+  return row;
+}
+
+/* Those mods become the `hc` attribute the stylesheet matches. */
+function storedMods(domain) {
+  return storedRow(domain).slice(2);
+}
+
 describe('fd4291c: settings defects 1.1.0 never fixed', () => {
   beforeAll(async () => {
     common = await import('../common.js');
@@ -147,8 +178,6 @@ describe('59070c3: site modifiers without Set.prototype.union/difference', () =>
 
 describe('bdfbbda: v1 migration uses the modifier ids the stylesheet matches',
   () => {
-    const SITE = 'example.com';
-
     /* The v1 payload a 1.1.0 profile leaves in localStorage: both global
      * modifier flags set, and the same two modifiers chosen for one site. */
     const V1 = {
@@ -166,44 +195,59 @@ describe('bdfbbda: v1 migration uses the modifier ids the stylesheet matches',
       common = await import('../common.js');
     });
 
-    async function migrate() {
-      installStorage({});
-      globalThis.chrome.offscreen = {
-        createDocument() {
-          return Promise.resolve();
-        },
-      };
-      /* The offscreen document answers with the copied localStorage, the way
-       * migrate.js' sendResponse({localStorage}) does. */
-      globalThis.chrome.runtime.sendMessage = () =>
-        Promise.resolve({localStorage: V1});
-      await common.syncStore();
-    }
-
-    /* The stored row is [site, filter, ...mods]; those mods become the `hc`
-     * attribute the stylesheet matches. v2 serializes a site with a trailing
-     * slash, so example.com is stored as example.com/. */
-    function storedMods(domain) {
-      const row = store.sites.find(entry =>
-        entry[0] === domain || entry[0] === `${domain}/`);
-      if (!row) {
-        throw new Error(`no settings row for ${JSON.stringify(domain)}`);
-      }
-      return row.slice(2);
-    }
-
     it('stores kill_background and force_text for the default settings',
       async () => {
-        await migrate();
+        await migrate(V1);
         expect(storedMods('')).toContain('kill_background');
         expect(storedMods('')).toContain('force_text');
       });
 
     it('stores kill_background and force_text for a site with modifiers',
       async () => {
-        await migrate();
+        await migrate(V1);
         expect(storedMods(SITE)).toEqual(['kill_background', 'force_text']);
         expect([...common.getSiteSettings(SITE).mods])
           .toEqual(['kill_background', 'force_text']);
       });
   });
+
+/* c881576 maps the 1.1.0 "no invert" scheme to the v2 filter `normal`. The
+ * filter v1 stored is the scheme name with its prefix stripped, and
+ * `no-invert` is not a Filter key, so SiteSettings throws before the fix and
+ * the rejection leaves the store unready. */
+describe('c881576: a v1 no-invert scheme migrates to the normal filter', () => {
+  const V1 = {
+    enabled: 'true',
+    scheme: 'filter-no-invert',
+    sitemodifiers: '{}',
+    siteschemes: JSON.stringify({[SITE]: 'filter-no-invert'}),
+  };
+
+  beforeAll(async () => {
+    common = await import('../common.js');
+  });
+
+  it('migrates the default and the site scheme, and the store becomes ready',
+    async () => {
+      await migrate(V1);
+      expect(storedRow('')[1]).toBe('normal');
+      expect(storedRow(SITE)[1]).toBe('normal');
+      expect(common.getSiteSettings(SITE).filter).toBe('normal');
+      expect(common.isStoreReady()).toBe(true);
+    });
+
+  it('maps any other unrecognised legacy value to normal', async () => {
+    /* "filter-bogus" is not a v1 shape; "filter-toString" also proves the
+     * guard tests own properties, since `in` would accept it off the
+     * prototype chain. Neither may reach SiteSettings. */
+    await migrate({
+      enabled: 'true',
+      scheme: 'filter-bogus',
+      sitemodifiers: '{}',
+      siteschemes: JSON.stringify({[SITE]: 'filter-toString'}),
+    });
+    expect(storedRow('')[1]).toBe('normal');
+    expect(storedRow(SITE)[1]).toBe('normal');
+    expect(common.isStoreReady()).toBe(true);
+  });
+});

@@ -1,4 +1,4 @@
-import {Settings, SiteSettings} from "./utils.js";
+import {Filter, Settings, SiteSettings} from "./utils.js";
 
 export const DEFAULT_SCHEME = "delumine-smart";
 const DEFAULT_FILTER = DEFAULT_SCHEME.split("-").slice(1).join("-");
@@ -97,10 +97,16 @@ function migrateV1toV2(v1) {
   const defaultFilter = (v1?.scheme ?? DEFAULT_SCHEME)
     .split("-").slice(1).join("-") || "normal"
     ;
-  const schemeToFilter = (scheme) =>
-    (scheme ?? `filter-${defaultFilter}`)
-    .split("-").slice(1).join("-") || "normal"
-    ;
+  const schemeToFilter = (scheme) => {
+    const computed = (scheme ?? `filter-${defaultFilter}`)
+      .split("-").slice(1).join("-") || "normal";
+    /* A value the Filter map does not have would throw in SiteSettings and
+     * leave the store unready forever. `in` would also accept names on the
+     * prototype chain, such as "toString". */
+    return Object.prototype.hasOwnProperty.call(Filter, computed)
+      ? computed
+      : "normal";
+  };
   const defaultMods = [];
   if (toBool(v1?.low_contrast)) {
     defaultMods.push("low_contrast");
@@ -112,7 +118,7 @@ function migrateV1toV2(v1) {
     defaultMods.push("force_text");
   }
   defaultMods.push("dynamic");
-  const settings = new Settings(defaultFilter, defaultMods);
+  const settings = new Settings(schemeToFilter(v1?.scheme), defaultMods);
 
   const siteModifiers = JSON.parse(v1?.sitemodifiers ?? "{}");
   const siteSchemes = JSON.parse(v1?.siteschemes ?? "{}");

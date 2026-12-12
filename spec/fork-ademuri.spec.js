@@ -152,6 +152,12 @@ describe('59070c3: site modifiers without Set.prototype.union/difference', () =>
   const union = Set.prototype.union;
   const difference = Set.prototype.difference;
 
+  /* This suite needs the module as well: with the specs shuffled, it can run
+   * before the describe that used to import it. */
+  beforeAll(async () => {
+    common = await import('../common.js');
+  });
+
   beforeEach(() => {
     delete Set.prototype.union;
     delete Set.prototype.difference;

@@ -1,24 +1,29 @@
-/* The query string gives this spec file its own copy of common.js. The
- * module carries settings and a settings revision in memory, and
- * d2-02-startup.spec.js asserts the unready startup state of that module, so
- * it must not see the writes made here. */
-import * as common from '../common.js?common-spec';
+import * as common from '../common.js';
 import {installChromeFake} from './support/chrome-fake.js';
 
 /* The specs below call common.js's functions as globals, as the extension's
  * classic scripts did before it became an ES module. */
 Object.assign(globalThis, common);
-installChromeFake();
+
+/* Each spec starts from its own empty store, whatever ran before it in this
+ * file or in another one: installChromeFake() replaces the whole chrome object,
+ * so no storage, offscreen-document hook or runtime answer is carried over.
+ * resetSiteSchemes() then clears the store cache and the in-memory settings,
+ * and syncStore() reads the empty state back and marks the store ready. A spec
+ * that needs a starting value seeds it itself, so nothing depends on the order
+ * jasmine runs specs in. */
+function resetStore(done) {
+  installChromeFake();
+  resetSiteSchemes().then(() => syncStore()).then(() => done(), done.fail);
+}
 
 /* Removed in 1.1: getStoredBool() read localStorage directly. Settings now
  * come from chrome.storage.local, and nothing reads an arbitrary stored value
- * any more, so the suite that covered it went with the function.
- *
- * Settings live in memory since 1.1, so clearing storage does not reset them.
- * These specs set up the exact state they check and use their own site names
- * instead of reloading between specs. */
+ * any more, so the suite that covered it went with the function. */
 
 describe("Global settings functions", function() {
+  beforeEach(resetStore);
+
   it("shows the extension is enabled by default", function() {
     expect(getEnabled()).toBe(true);
   });
@@ -101,13 +106,15 @@ describe("Global settings functions", function() {
   });
 
   it("can assemble the default modifiers", function() {
-    delSiteModifier('', 'low-contrast');
-    delSiteModifier('', 'kill_background');
-    delSiteModifier('', 'force_text');
+    var mods = getSiteSettings('').mods;
+    expect(mods.has('low-contrast')).toBe(false);
+    expect(mods.has('force_text')).toBe(false);
+    expect(mods.has('kill_background')).toBe(false);
+
     addSiteModifier('', 'low-contrast');
     addSiteModifier('', 'kill_background');
     addSiteModifier('', 'force_text');
-    var mods = getSiteSettings('').mods;
+    mods = getSiteSettings('').mods;
     expect(mods.has('low-contrast')).toBe(true);
     expect(mods.has('force_text')).toBe(true);
     expect(mods.has('kill_background')).toBe(true);
@@ -147,6 +154,8 @@ describe("Global settings functions", function() {
 });
 
 describe("Site manipulation functions", function() {
+  beforeEach(resetStore);
+
   it("can extract a hostname from a full URL", function() {
     var testUrl = "https://subdomain.example.com:8080/path/to/page?ans=42";
     expect(siteFromUrl(testUrl)).toEqual("subdomain.example.com");
@@ -168,8 +177,8 @@ describe("Site manipulation functions", function() {
 
   it("can reset all site scheme overrides", function(done) {
     setSiteScheme("reset.example.com", "normal");
-    // resetSiteSchemes() only clears storage; the worker and options.js
-    // onForget() reload the in-memory settings with syncStore() afterwards.
+    // resetSiteSchemes() is the options page's "forget everything" path: it
+    // clears storage and also the store cache and the in-memory settings.
     resetSiteSchemes().then(() => chrome.storage.local.get('sites'))
       .then(items => {
         expect(items.sites).toBeUndefined();

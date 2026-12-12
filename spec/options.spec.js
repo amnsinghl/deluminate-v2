@@ -14,6 +14,13 @@ import {waitFor} from './support/wait-for.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+/* Every spec starts from its own empty store, so it seeds the site it needs and
+ * cannot inherit one from an earlier spec or another file. */
+function resetStore(done) {
+  installChromeFake();
+  resetSiteSchemes().then(() => syncStore()).then(() => done(), done.fail);
+}
+
 describe("Available options", () => {
   beforeAll(function(done) {
     var optionsHtml = fs.readFileSync(
@@ -28,26 +35,35 @@ describe("Available options", () => {
       .then(() => syncStore())
       .then(() => import('../options.js'))
       .then(() => waitFor(
-        () => document.getElementById('settings-heading'), done), done.fail);
+        () => document.getElementById('settings-heading')))
+      .then(() => done(), done.fail);
   });
+
+  beforeEach(resetStore);
 
   /* options.js is an ES module now, so onForget() is private. Drive it through
    * the button the page wires it to. */
   it("can forget all site-specific settings", function(done) {
-    var site = "options.deluminate.github.io";
+    const site = "options.example.com";
+    // A saved site is keyed by host plus pathname, which is what the settings
+    // page renders and hands back to delSiteSettings().
+    const storedKey = "options.example.com/";
     setSiteScheme(site, 'normal');
-    addSiteModifier(site, 'killbg');
-    document.getElementById('forget').click();
+    addSiteModifier(site, 'kill_background');
 
-    // onForget() resets storage and reloads the store; poll the reloaded
-    // settings, then check the site is back to the default.
-    waitFor(
-      () => getSiteSettings(site).mods.size === 0,
-      done,
-      () => {
+    chrome.storage.local.get('sites')
+      .then(items => {
+        expect(items.sites.map(row => row[0])).toContain(storedKey);
+        // onForget() resets the store and reloads it; poll the reloaded
+        // settings for the site falling back to the default.
+        document.getElementById('forget').click();
+        return waitFor(() => getSiteSettings(site).mods.size === 0);
+      })
+      .then(() => {
         expect(getSiteSettings(site).filter)
           .toEqual(getSiteSettings('').filter);
         expect([...getSiteSettings(site).mods]).toEqual([]);
-      });
+        done();
+      }, done.fail);
   });
 });

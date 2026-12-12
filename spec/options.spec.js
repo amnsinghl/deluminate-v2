@@ -1,15 +1,20 @@
-const fs = require('fs');
-const path = require('path');
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import jsdom from 'jsdom';
+import * as common from '../common.js';
+
+Object.assign(globalThis, common);
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 describe("Available options", () => {
-  beforeAll(() => {
+  beforeAll(function(done) {
     var optionsHtml = fs.readFileSync(
       path.join(__dirname, "..", "options.html"));
-    global.document = require('jsdom').jsdom(optionsHtml);
+    global.document = jsdom.jsdom(optionsHtml);
     global.window = document.defaultView;
 
-    require('../common.js');
-    require('../options.js');
+    import('../options.js').then(() => done(), done.fail);
   });
 
   it("can forget all site-specific settings", function() {

@@ -574,6 +574,9 @@ function unloadAll() {
     }
   }
   document.removeEventListener('keydown', onEvent, false);
+  /* The context is gone, so this page's guard must not block the injection
+   * that replaces it; a reload is the only other way back. */
+  window.deluminateInjected = false;
 }
 
 function checkDisconnected() {

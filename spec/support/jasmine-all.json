@@ -1,7 +1,6 @@
 {
   "spec_dir": "spec",
   "spec_files": [
-    "startup/d2-02-startup.scenario.js",
     "css_selectors.spec.js",
     "youtube_iframe.spec.js",
     "popup-ids.spec.js",

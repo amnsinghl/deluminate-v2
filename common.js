@@ -90,8 +90,9 @@ function parseSiteMods(sitemods) {
   return [];
 }
 
+const toBool = (str) => str !== "false" && Boolean(str);
+
 function migrateV1toV2(v1) {
-  const toBool = (str) => str !== "false" && Boolean(str);
   const v2 = {version: 2, enabled: toBool(v1?.enabled ?? true)};
   const defaultFilter = (v1?.scheme ?? DEFAULT_SCHEME)
     .split("-").slice(1).join("-") || "normal"
@@ -207,7 +208,7 @@ export function getEnabled() {
 }
 
 export function setEnabled(enabled) {
-  return storeSet('enabled', enabled);
+  return storeSet('enabled', toBool(enabled));
 }
 
 export function getSiteSettings(site) {
@@ -238,6 +239,7 @@ export async function resetSiteSchemes() {
   for (const key of Object.keys(storeCache)) {
     delete storeCache[key];
   }
+  settings = new Settings(DEFAULT_FILTER);
 }
 
 export function siteFromUrl(url) {
@@ -283,7 +285,7 @@ export function delSiteModifier(site, modifier) {
 }
 
 export function changedFromDefault(site) {
-  return !settings.site_default.equals(settings.load(site));
+  return !settings.site_default().equals(settings.load(site));
 }
 
 export function isFileUrl(url) {

@@ -63,7 +63,7 @@ describe("Available options", () => {
         expect(getSiteSettings(site).filter)
           .toEqual(getSiteSettings('').filter);
         expect([...getSiteSettings(site).mods]).toEqual([]);
-        done();
-      }, done.fail);
+      })
+      .then(() => done(), done.fail);
   });
 });

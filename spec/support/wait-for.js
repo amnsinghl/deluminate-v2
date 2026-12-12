@@ -1,20 +1,33 @@
-/* jasmine 2.99 does not await a promise returned by a spec or a hook, so every
- * caller bridges explicitly: waitFor(...) resolves, the chain's last step
- * asserts, and the final .then calls done. A rejection goes to done.fail, so
- * it fails the owning spec instead of looking like success.
+/* Poll a synchronous predicate until it is truthy.
  *
- * Poll until the predicate is true. The predicate may throw; its error is the
- * rejection. timeoutMs bounds the wait so a stuck page fails the spec instead
- * of hanging the run. */
+ * Contract:
+ *   - the predicate must be synchronous and return a plain truthy/falsy value;
+ *     a thenable return is rejected with "waitFor predicate must be synchronous"
+ *     rather than treated as true, which would resolve before the predicate had
+ *     run to completion;
+ *   - an error thrown by the predicate rejects with that error;
+ *   - the wait is bounded by timeoutMs (2s by default) and rejects with
+ *     "waitFor timed out after <n>ms" so a stuck page fails the spec instead of
+ *     hanging the run;
+ *   - waitFor resolves with no value. Callers put their assertions in a
+ *     following .then and finish the chain with .then(() => done(), done.fail),
+ *     so a throw from an assertion rejects the chain and fails the owning spec.
+ *
+ * jasmine 2.99 does not await a promise returned by a spec that also takes
+ * done, so callers bridge to done explicitly. */
 export function waitFor(predicate, timeoutMs = 2000) {
   const started = Date.now();
   return new Promise((resolve, reject) => {
     (function poll() {
       let ready;
       try {
-        ready = Boolean(predicate());
+        ready = predicate();
       } catch (err) {
         return reject(err);
+      }
+      if (ready !== null && typeof ready === 'object'
+          && typeof ready.then === 'function') {
+        return reject(new Error('waitFor predicate must be synchronous'));
       }
       if (ready) {
         return resolve();

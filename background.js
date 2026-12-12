@@ -252,6 +252,14 @@ function init() {
     injectedDocuments.delete(addedTabId);
     injectedDocuments.delete(removedTabId);
     chrome.tabs.get(addedTabId, function(tab) {
+      /* The tab may be gone, and an update may have injected the added tab
+       * while this callback was queued. */
+      if (chrome.runtime.lastError || !tab) {
+        return;
+      }
+      if (injectedDocuments.has(addedTabId)) {
+        return;
+      }
       console.log("Tab replaced, reinjecting:", tab.url);
       injectDocument(tab);
     });

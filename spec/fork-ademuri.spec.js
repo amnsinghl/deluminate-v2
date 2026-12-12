@@ -251,3 +251,41 @@ describe('c881576: a v1 no-invert scheme migrates to the normal filter', () => {
     expect(common.isStoreReady()).toBe(true);
   });
 });
+
+/* 1f0f84a parses both v1 JSON blobs defensively. A corrupt string used to
+ * throw a SyntaxError out of migrateV1toV2, which rejects syncStore() and,
+ * through the readiness gate, leaves every page waiting. The other blob still
+ * has to apply. */
+describe('1f0f84a: a corrupt v1 settings blob does not kill the migration',
+  () => {
+    beforeAll(async () => {
+      common = await import('../common.js');
+    });
+
+    it('migrates when sitemodifiers is corrupt and keeps the site scheme',
+      async () => {
+        await migrate({
+          enabled: 'true',
+          scheme: 'filter-smart',
+          sitemodifiers: '{not json',
+          siteschemes: JSON.stringify({[SITE]: 'filter-dim2'}),
+        });
+        expect(storedRow(SITE)[1]).toBe('dim2');
+        expect(storedRow(SITE).slice(2)).toEqual([]);
+        expect(common.getSiteSettings(SITE).filter).toBe('dim2');
+        expect(common.isStoreReady()).toBe(true);
+      });
+
+    it('migrates when siteschemes is corrupt and keeps the site modifiers',
+      async () => {
+        await migrate({
+          enabled: 'true',
+          scheme: 'filter-smart',
+          sitemodifiers: JSON.stringify({[SITE]: 'low-contrast'}),
+          siteschemes: '{not json',
+        });
+        expect(storedRow(SITE)[1]).toBe('smart');
+        expect(storedRow(SITE).slice(2)).toEqual(['low_contrast']);
+        expect(common.isStoreReady()).toBe(true);
+      });
+  });

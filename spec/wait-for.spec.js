@@ -79,4 +79,136 @@ describe('waitFor', () => {
         done();
       });
   });
+
+  it('rejects a callable thenable', function(done) {
+    // A function can carry a .then method. It is not a condition either, and
+    // checking typeof === 'object' missed it.
+    const callable = function callableThenable() {};
+    callable.then = () => {};
+    waitFor(() => callable, 30).then(
+      () => done.fail('waitFor resolved for a callable thenable'),
+      err => {
+        expect(err.message).toBe('waitFor predicate must be synchronous');
+        done();
+      });
+  });
+
+  it('rejects when reading then throws on a later poll', function(done) {
+    const uncaught = [];
+    const onUncaught = err => uncaught.push(err);
+    process.on('uncaughtException', onUncaught);
+    const cleanup = () => process.removeListener('uncaughtException', onUncaught);
+
+    let polls = 0;
+    waitFor(() => {
+      polls += 1;
+      if (polls === 1) {
+        return false;
+      }
+      return {
+        get then() {
+          throw new Error('then getter failed');
+        },
+      };
+    }, 200).then(
+      () => {
+        cleanup();
+        done.fail('waitFor resolved although the then getter threw');
+      },
+      err => {
+        cleanup();
+        // The getter threw inside a timer callback: nothing may reach the
+        // process as an uncaught exception.
+        setTimeout(() => {
+          expect(uncaught).toEqual([]);
+          expect(err.message).toBe('then getter failed');
+          done();
+        }, 0);
+      });
+  });
+
+  it('leaves no unhandled rejection when the predicate rejects',
+    function(done) {
+      const rejections = [];
+      const onRejection = reason => rejections.push(reason);
+      process.on('unhandledRejection', onRejection);
+      const cleanup =
+        () => process.removeListener('unhandledRejection', onRejection);
+
+      waitFor(async () => {
+        throw new Error('predicate rejected');
+      }, 30).then(
+        () => {
+          cleanup();
+          done.fail('waitFor resolved for an asynchronous predicate');
+        },
+        err => {
+          expect(err.message).toBe('waitFor predicate must be synchronous');
+          // The predicate's own promise must already be handled, so no
+          // unhandledRejection is emitted by the end of this tick.
+          setTimeout(() => {
+            cleanup();
+            expect(rejections).toEqual([]);
+            done();
+          }, 0);
+        });
+    });
+
+  it('sends a terminal failure to the failure callback, never the success one',
+    function(done) {
+      /* The production shape is waitFor(...).then(assertions)
+       * .then(() => done(), done.fail). Feed that shape a fake done so the
+       * attribution can be read directly instead of inferred from the run's
+       * overall verdict. */
+      function fakeDone(label) {
+        const success = jasmine.createSpy(`${label} done`);
+        const failure = jasmine.createSpy(`${label} done.fail`);
+        const bridge = Object.assign(
+          () => success(), {fail: err => failure(err)});
+        return {bridge, success, failure};
+      }
+
+      // A terminal step that throws, as a failed page read does.
+      const assertionCase = fakeDone('assertion');
+      waitFor(() => true)
+        .then(() => {
+          throw new Error('final assertion failed');
+        })
+        .then(() => assertionCase.bridge(), assertionCase.bridge.fail);
+
+      // A wait that rejects.
+      const waitCase = fakeDone('wait');
+      waitFor(() => {
+        throw new Error('predicate failed');
+      })
+        .then(() => {})
+        .then(() => waitCase.bridge(), waitCase.bridge.fail);
+
+      // A callable thenable, which must not be accepted as true.
+      const asyncCase = fakeDone('async');
+      const callable = function callableThenable() {};
+      callable.then = () => {};
+      waitFor(() => callable)
+        .then(() => {})
+        .then(() => asyncCase.bridge(), asyncCase.bridge.fail);
+
+      setTimeout(() => {
+        expect(assertionCase.success).not.toHaveBeenCalled();
+        expect(assertionCase.failure.calls.count()).toBe(1);
+        expect(assertionCase.failure.calls.argsFor(0)[0].message)
+          .toBe('final assertion failed');
+
+        expect(waitCase.success).not.toHaveBeenCalled();
+        expect(waitCase.failure.calls.count()).toBe(1);
+        expect(waitCase.failure.calls.argsFor(0)[0].message)
+          .toBe('predicate failed');
+
+        expect(asyncCase.success).not.toHaveBeenCalled();
+        expect(asyncCase.failure.calls.count()).toBe(1);
+        expect(asyncCase.failure.calls.argsFor(0)[0].message)
+          .toBe('waitFor predicate must be synchronous');
+
+        done();
+      }, 20);
+    });
 });

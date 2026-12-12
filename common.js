@@ -109,7 +109,7 @@ function safeJsonParse(str, fallback) {
 
 function migrateV1toV2(v1) {
   const v2 = {version: 2, enabled: toBool(v1?.enabled ?? true)};
-  const defaultFilter = (v1?.scheme ?? DEFAULT_SCHEME)
+  const defaultFilter = (typeof v1?.scheme === "string" ? v1.scheme : DEFAULT_SCHEME)
     .split("-").slice(1).join("-") || "normal"
     ;
   const schemeToFilter = (scheme) => {

@@ -265,6 +265,24 @@ describe('c881576: a v1 no-invert scheme migrates to the normal filter', () => {
     expect(storedRow('b.example.com')[1]).toBe('smart');
     expect(common.isStoreReady()).toBe(true);
   });
+
+  it('treats a non-string default scheme as the default', async () => {
+    /* defaultFilter is built before schemeToFilter, so a non-string scheme
+     * threw there, before any guard, and the rejected migration task stayed
+     * cached for the worker's life. */
+    await migrate({
+      enabled: 'true',
+      scheme: 5,
+      sitemodifiers: '{}',
+      siteschemes: JSON.stringify({[SITE]: 'filter-dim2'}),
+    });
+    expect(storedRow('')[1]).toBe('smart');
+    expect(storedRow(SITE)[1]).toBe('dim2');
+    expect(common.isStoreReady()).toBe(true);
+    /* A second syncStore in this worker must not rethrow the first failure. */
+    await common.syncStore();
+    expect(common.isStoreReady()).toBe(true);
+  });
 });
 
 /* 1f0f84a parses both v1 JSON blobs defensively. A corrupt string used to

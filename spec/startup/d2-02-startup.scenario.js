@@ -4,7 +4,15 @@ const require = createRequire(import.meta.url);
 
 /* End-to-end unit test of the D2-02 startup path: the background worker's
  * message dispatcher, common.js settings readiness, and deluminate.js applying
- * the answer. Runs in Node with a fake chrome API and jsdom for the page. */
+ * the answer. Runs in Node with a fake chrome API and jsdom for the page.
+ *
+ * The steps below are one timeline: the first waits for a settings read that
+ * the second resolves, the third starts a tab update that the fourth finishes,
+ * and the page-side steps build on the generation the second recorded. They
+ * are assertions inside one spec on purpose, and the file is named .scenario.js
+ * so the default spec glob leaves it to jasmine-startup.json: a shuffled run
+ * cannot replay a timeline, and no step may be skipped.
+ */
 
 const SITE_URL = 'https://example.com/page';
 
@@ -111,24 +119,24 @@ describe('D2-02 startup barrier', () => {
       disconnect() {}
     };
 
-    common = await import('../common.js');
-    await import('../background.js');
+    common = await import('../../common.js');
+    await import('../../background.js');
     workerListener = runtimeListeners[0];
-    await import('../deluminate.js');
+    await import('../../deluminate.js');
     pageListener = runtimeListeners[1];
     await flush();
   });
 
-  it('does not answer a page before settings have loaded', () => {
+  it('answers a page only after one validated settings snapshot', async () => {
+    // 1. Settings have not loaded: the worker must not answer the page, and
+    //    the page must not be painted.
     expect(common.isStoreReady()).toBe(false);
-    // The page asked for its mode; the worker must not reply yet.
     expect(initResponses.length).toBe(0);
-    // No extension paint while uninitialized.
     expect(document.documentElement.hasAttribute('hc')).toBe(false);
     expect(document.getElementById('deluminate_backdrop')).toBe(null);
-  });
 
-  it('answers the stored global Off + site Normal state and paints nothing', async () => {
+    // 2. The stored state is global Off and this site Normal. Once the read
+    //    resolves, the worker answers with it, and the page stays unpainted.
     settingsRead.resolve({
       enabled: false,
       sites: [
@@ -148,9 +156,9 @@ describe('D2-02 startup barrier', () => {
     baseGeneration = initResponses[0].generation;
     expect(document.documentElement.hasAttribute('hc')).toBe(false);
     expect(document.getElementById('deluminate_backdrop')).toBe(null);
-  });
 
-  it('drops a tab update built from an older settings revision', async () => {
+    // 3. A tab update whose settings snapshot is superseded while the tab
+    //    list is still being read must send nothing.
     const windowsRead = deferred();
     getAll = () => windowsRead.promise;
     tabMessages.length = 0;
@@ -166,9 +174,8 @@ describe('D2-02 startup barrier', () => {
     await flush();
 
     expect(tabMessages.length).toBe(0);
-  });
 
-  it('sends the current state after the stale batch is dropped', async () => {
+    // 4. The next update is built from the current revision and does send.
     getAll = () => Promise.resolve([{id: 1, tabs: [{id: 1, url: SITE_URL}]}]);
     tabMessages.length = 0;
 
@@ -178,9 +185,9 @@ describe('D2-02 startup barrier', () => {
     expect(tabMessages.length).toBe(1);
     expect(tabMessages[0].message.enabled).toBe(true);
     expect(typeof tabMessages[0].message.revision).toBe('number');
-  });
 
-  it('ignores an answer from an older revision within one worker generation', () => {
+    // 5. On the page, an answer from an older revision within one worker
+    //    generation must not overwrite a newer one.
     const newer = {
       enabled: true,
       scheme: 'noinvert-dim2',
@@ -192,7 +199,6 @@ describe('D2-02 startup barrier', () => {
     pageListener(newer, {}, () => {});
     expect(document.documentElement.getAttribute('hc')).toContain('noinvert-dim2');
 
-    // Same worker, older snapshot: must not overwrite the newer state.
     const older = {
       enabled: false,
       scheme: 'normal',
@@ -203,11 +209,9 @@ describe('D2-02 startup barrier', () => {
     };
     pageListener(older, {}, () => {});
     expect(document.documentElement.getAttribute('hc')).toContain('noinvert-dim2');
-  });
 
-  it('accepts a later worker generation even when its revision is lower', () => {
-    // The worker restarted: its revision counter starts over, so a lower
-    // revision from a later generation is still the newest snapshot.
+    // 6. The worker restarted: its revision counter starts over, so a lower
+    //    revision from a later generation is still the newest snapshot.
     const restarted = {
       enabled: true,
       scheme: 'noinvert-dim3',
@@ -218,9 +222,8 @@ describe('D2-02 startup barrier', () => {
     };
     pageListener(restarted, {}, () => {});
     expect(document.documentElement.getAttribute('hc')).toContain('noinvert-dim3');
-  });
 
-  it('ignores an answer from an earlier worker generation at any revision', () => {
+    // 7. An answer from an earlier generation loses at any revision.
     const earlierWorker = {
       enabled: false,
       scheme: 'normal',
@@ -231,9 +234,8 @@ describe('D2-02 startup barrier', () => {
     };
     pageListener(earlierWorker, {}, () => {});
     expect(document.documentElement.getAttribute('hc')).toContain('noinvert-dim3');
-  });
 
-  it('clears the page when a newer snapshot turns it off', () => {
+    // 8. A newer snapshot that turns the extension off clears the page.
     const off = {
       enabled: false,
       scheme: 'normal',

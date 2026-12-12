@@ -1,7 +1,14 @@
-const fs = require('fs');
-const path = require('path');
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import jsdom from 'jsdom';
+import * as common from '../common.js';
 
-chrome = {
+Object.assign(globalThis, common);
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+/* Modules are strict mode: this was a bare assignment to the chrome global. */
+globalThis.chrome = {
   extension: {
     getBackgroundPage: function() {
       return {
@@ -12,14 +19,13 @@ chrome = {
 };
 
 describe("Popup options", () => {
-  beforeAll(() => {
+  beforeAll(function(done) {
     var optionsHtml = fs.readFileSync(
       path.join(__dirname, "..", "popup.html"));
-    global.document = require('jsdom').jsdom(optionsHtml);
+    global.document = jsdom.jsdom(optionsHtml);
     global.window = document.defaultView;
 
-    require('../common.js');
-    require('../popup.js');
+    import('../popup.js').then(() => done(), done.fail);
   });
 
   it("can set the current site settings as the default", function() {

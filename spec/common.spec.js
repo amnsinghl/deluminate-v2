@@ -1,6 +1,9 @@
-require('../common.js');
+import jsdom from 'jsdom';
+import * as common from '../common.js';
 
-const jsdom = require('jsdom')
+/* The specs below call common.js's functions as globals, as the extension's
+ * classic scripts did before it became an ES module. */
+Object.assign(globalThis, common);
 
 describe("A stored bool getter", function() {
   beforeEach(function() {

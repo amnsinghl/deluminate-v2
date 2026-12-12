@@ -251,6 +251,20 @@ describe('c881576: a v1 no-invert scheme migrates to the normal filter', () => {
     expect(storedRow(SITE)[1]).toBe('normal');
     expect(common.isStoreReady()).toBe(true);
   });
+
+  it('treats a non-string site scheme as the default', async () => {
+    /* JSON permits any value. A number is not a scheme string, and (5).split
+     * throws before the value can reach the Filter guard. */
+    await migrate({
+      enabled: 'true',
+      scheme: 'filter-smart',
+      sitemodifiers: '{}',
+      siteschemes: JSON.stringify({'a.example.com': 5, 'b.example.com': null}),
+    });
+    expect(storedRow('a.example.com')[1]).toBe('smart');
+    expect(storedRow('b.example.com')[1]).toBe('smart');
+    expect(common.isStoreReady()).toBe(true);
+  });
 });
 
 /* 1f0f84a parses both v1 JSON blobs defensively. A corrupt string used to

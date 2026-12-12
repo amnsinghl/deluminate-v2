@@ -1,4 +1,4 @@
-import {Filter, Settings, SiteSettings} from "./utils.js";
+import {Filter, Modifier, Settings, SiteSettings} from "./utils.js";
 
 export const DEFAULT_SCHEME = "delumine-smart";
 const DEFAULT_FILTER = DEFAULT_SCHEME.split("-").slice(1).join("-");
@@ -295,7 +295,7 @@ export function addSiteModifier(site, modifier) {
 export function delSiteModifier(site, modifier) {
   const siteSettings = settings.load(site);
   const mods = new Set(siteSettings.mods);
-  mods.delete(modifier);
+  mods.delete(Modifier[modifier]);
   const newSettings = new SiteSettings(siteSettings.filter, mods);
   return setSiteSettings(site, newSettings);
 }

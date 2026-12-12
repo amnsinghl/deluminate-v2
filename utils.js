@@ -379,7 +379,7 @@ export function SiteSettings(filter, mods) {
     get(Modifier, mod);
   }
   this.filter = filter;
-  this.mods = new Set(mods);
+  this.mods = new Set([...mods].map(mod => Modifier[mod]));
   this.equals = function(that) {
     if (!(that instanceof SiteSettings)) {
       return false;

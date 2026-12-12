@@ -188,7 +188,7 @@ function init() {
   chrome.runtime.onMessage.addListener(messageDispatcher);
 
   chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
-    if (changeInfo.url || changeInfo.status === "loading") {
+    if (changeInfo.url || changeInfo.status === "loading" || changeInfo.status === "complete") {
       chrome.tabs.sendMessage(tabId, {pingTab: true}, {}, (response) => {
         // If it bombs out, unable to receive a message, then the JS needs to
         // be reinjected.

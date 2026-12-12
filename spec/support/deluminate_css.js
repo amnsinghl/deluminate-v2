@@ -27,10 +27,13 @@
  *   - `:-webkit-any` is deliberately not rewritten: if it is still in the
  *     file, the spec that matches those rules must fail.
  *
- * `computedFilter` applies the matching rules in document order with a later
- * rule winning over an earlier one unless the earlier is `!important`, which
- * is how jsdom 9 itself cascades. In these files every later override is also
- * at least as specific, so browsers resolve them the same way.
+ * `computedFilter` matches rules one at a time and cannot rank the matches the
+ * way a browser does: deluminate.css has overrides whose winner is decided by
+ * specificity, not source order (`html[hc*="dynamic"][looks-dark]` is (0,3,1)
+ * and beats `html[hc*="low-contrast"]`, (0,2,1), whichever comes later). So it
+ * returns a value only when every matched rule declares the same `filter`, and
+ * throws when several declare different ones. It answers "is this rule the
+ * one that applies", never "what would the browser compute".
  */
 
 export const REINVERT_FILTER = 'hue-rotate(180deg) invert(100%)';
@@ -248,15 +251,24 @@ export function filterOf(rule) {
   return declaration && declaration.value;
 }
 
-/* The filter an element ends up with, or '' when nothing applies. */
+/* The filter every matched rule agrees on, or '' when nothing applies.
+ * Throws when matched rules declare different filters, because choosing one
+ * would mean ranking them by specificity and source order together. */
 export function computedFilter(element, rules) {
-  let winner = null;
+  const matched = [];
   for (const rule of rules) {
     const declaration = rule.declarations.find(entry => entry.property === 'filter');
     if (!declaration) continue;
     if (!ruleMatches(element, rule.selector)) continue;
-    if (winner && winner.important && !declaration.important) continue;
-    winner = declaration;
+    matched.push(declaration);
   }
-  return winner ? winner.value : '';
+  const values = new Set(matched.map(declaration => declaration.value));
+  if (values.size > 1) {
+    throw new Error(
+      'deluminate.css spec helper cannot order matched rules by specificity; ' +
+      'this element matches ' +
+      [...values].map(value => JSON.stringify(value)).join(' and '),
+    );
+  }
+  return values.size === 1 ? [...values][0] : '';
 }

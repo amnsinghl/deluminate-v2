@@ -28,13 +28,6 @@ Licensed BSD-2-Clause, as upstream. Original author: Anjou Stiles.
 Deluminate
 ==========
 
-[![Chrome Web Store](
-https://img.shields.io/chrome-web-store/v/iebboopaeangfpceklajfohhbpkkfiaa.svg)](https://chrome.google.com/webstore/detail/deluminate/iebboopaeangfpceklajfohhbpkkfiaa)
-[![Chrome Web Store](
-https://img.shields.io/chrome-web-store/d/iebboopaeangfpceklajfohhbpkkfiaa.svg)](https://chrome.google.com/webstore/detail/deluminate/iebboopaeangfpceklajfohhbpkkfiaa)
-[![Chrome Web Store](
-https://img.shields.io/chrome-web-store/rating/iebboopaeangfpceklajfohhbpkkfiaa.svg)](https://chrome.google.com/webstore/detail/deluminate/iebboopaeangfpceklajfohhbpkkfiaa)
-
 An extension for Google Chrome (and Chromium) that inverts the luminance of
 websites to make them easier on the eyes.
 
@@ -106,7 +99,28 @@ doesn't apply the inversion to those pages.
 Installation
 ------------
 
-The latest release is always available on the Chrome Web Store. Search for
-"Deluminate". The master branch always points to the latest Chrome Web Store
-release code. Check out the dev branch if you want to see the latest unreleased
-features, but only if you are willing to put up with more bugs.
+There is no Chrome Web Store listing for this fork. The Deluminate extension
+on the Chrome Web Store is the original author's 1.1.0 build; it does not
+contain the changes in this repository.
+
+To run this version from source:
+
+  * **Chrome or Chromium:** open `chrome://extensions`, turn on Developer mode,
+    click **Load unpacked**, and select the repository root (the folder that
+    holds `manifest.json`).
+  * **Firefox:** open `about:debugging`, go to **This Firefox**, click **Load
+    Temporary Add-on**, and select `manifest.json` in the repository root.
+
+To build an archive: on `master`, `make package` writes `deluminate.zip` in the
+repository root, with no branch name in it; on any other branch it writes
+`build/deluminate-<branch>.zip`, renames the manifest to `Deluminate-<branch>`
+and adds a build number to the version. Neither zip installs as-is. Extract it
+and use **Load unpacked** on the extracted folder, or load the repository root
+as above; `make package` is only needed for handing the extension to someone
+else.
+
+`make package_firefox` writes an unsigned build under `web-ext-artifacts/`,
+named `deluminate-<version>.zip` on `master` and
+`deluminate-<branch>-<version>.zip` on any other branch. Standard Firefox loads
+it only as a temporary add-on: **about:debugging → This Firefox → Load
+Temporary Add-on**, then pick the zip. It cannot be installed persistently.

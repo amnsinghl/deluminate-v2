@@ -189,10 +189,10 @@ function init() {
 
   chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     if (changeInfo.url || changeInfo.status === "loading") {
-      chrome.tabs.sendMessage(tabId, {pingTab: true}, {}, () => {
+      chrome.tabs.sendMessage(tabId, {pingTab: true}, {}, (response) => {
         // If it bombs out, unable to receive a message, then the JS needs to
         // be reinjected.
-        if (chrome.runtime.lastError) {
+        if (chrome.runtime.lastError || !response) {
           console.log(`Tab updated, reinjecting ${tab.url}: ${JSON.stringify(changeInfo)}`);
           injectTab(tab);
         }

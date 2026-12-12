@@ -4,9 +4,11 @@ let backdrop;
 let animGifHandler;
 let newImageHandler;
 let rootWatcher;
+let lastAppliedRevision = -1;
 const rootAttribute = "hc";
 
 function onExtensionMessage(request, sender, sendResponse) {
+  if (!request) return;  // The background channel closed without an answer.
   if (chrome.runtime.lastError) {
     console.log(`Failed to communicate init request`);
   }
@@ -15,6 +17,12 @@ function onExtensionMessage(request, sender, sendResponse) {
   if (request['manual_css']) {
     addCSSLink();
     return;
+  }
+  if (typeof request.revision === 'number') {
+    // Answers can arrive after a newer one (a delayed init reply next to a
+    // broadcast update). Never let an older settings snapshot win.
+    if (request.revision < lastAppliedRevision) return;
+    lastAppliedRevision = request.revision;
   }
   if (rootWatcher) {
     rootWatcher.disconnect();
@@ -450,8 +458,9 @@ function init() {
       }
     }
   });
-
-  setupFullscreenWorkaround();
+  // No backdrop or other extension paint here: the first paint must wait for
+  // a validated settings answer. setupFullscreenWorkaround() runs when an
+  // enabled mode is actually applied.
 }
 
 function unloadAll() {

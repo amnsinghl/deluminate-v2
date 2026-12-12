@@ -166,9 +166,10 @@ describe('59070c3: site modifiers without Set.prototype.union/difference', () =>
     await loadStore({enabled: true, sites: [['', 'smart']]});
     expect(typeof Set.prototype.union).toBe('undefined');
 
+    /* The 1.1.0 spelling is accepted and stored as the canonical name. */
     await common.addSiteModifier(SITE, 'low_contrast');
     await common.addSiteModifier(SITE, 'low_contrast');
-    expect([...common.getSiteSettings(SITE).mods]).toEqual(['low_contrast']);
+    expect([...common.getSiteSettings(SITE).mods]).toEqual(['low-contrast']);
 
     await common.delSiteModifier(SITE, 'low_contrast');
     await common.delSiteModifier(SITE, 'low_contrast');
@@ -285,7 +286,64 @@ describe('1f0f84a: a corrupt v1 settings blob does not kill the migration',
           siteschemes: '{not json',
         });
         expect(storedRow(SITE)[1]).toBe('smart');
-        expect(storedRow(SITE).slice(2)).toEqual(['low_contrast']);
+        expect(storedRow(SITE).slice(2)).toEqual(['low-contrast']);
         expect(common.isStoreReady()).toBe(true);
       });
   });
+
+/* SiteSettings is the boundary between stored rows and every reader:
+ * background.js maps mods through Modifier[mod] for `hc`, but popup.js asks
+ * mods.has(input.id) with the stylesheet's ids. A 1.1.0 row has to be
+ * canonical in memory, not only at the point `hc` is built, or the popup shows
+ * a modifier unchecked while its rule applies and cannot turn it off. */
+describe('SiteSettings stores canonical modifier names', () => {
+  beforeAll(async () => {
+    common = await import('../common.js');
+  });
+
+  it('reads a 1.1.0 row as kill_background and force_text', async () => {
+    await loadStore({
+      enabled: true,
+      sites: [['', 'smart'], ['example.com/', 'smart', 'killbg', 'forceinput']],
+    });
+    const mods = common.getSiteSettings(SITE).mods;
+    expect([...mods]).toEqual(['kill_background', 'force_text']);
+    /* The check popup.js makes when it draws the checkbox. */
+    expect(mods.has('kill_background')).toBe(true);
+  });
+
+  it('can turn kill-background off with the canonical name', async () => {
+    await loadStore({
+      enabled: true,
+      sites: [['', 'smart'], ['example.com/', 'smart', 'killbg', 'forceinput']],
+    });
+    await common.delSiteModifier(SITE, 'kill_background');
+    expect([...common.getSiteSettings(SITE).mods]).toEqual(['force_text']);
+  });
+
+  it('exports the canonical names', async () => {
+    await loadStore({
+      enabled: true,
+      sites: [['', 'smart'], ['example.com/', 'smart', 'killbg']],
+    });
+    await common.addSiteModifier(SITE, 'dynamic');
+    expect(storedRow(SITE).slice(2)).toEqual(['kill_background', 'dynamic']);
+  });
+
+  it('removes a modifier when the caller uses a 1.1.0 spelling', async () => {
+    await loadStore({
+      enabled: true,
+      sites: [['', 'smart'], ['example.com/', 'smart', 'kill_background']],
+    });
+    await common.delSiteModifier(SITE, 'killbg');
+    expect(storedRow(SITE).slice(2)).toEqual([]);
+  });
+
+  it('reads a legacy low_contrast row as low-contrast', async () => {
+    await loadStore({
+      enabled: true,
+      sites: [['', 'smart'], ['example.com/', 'smart', 'low_contrast']],
+    });
+    expect([...common.getSiteSettings(SITE).mods]).toEqual(['low-contrast']);
+  });
+});

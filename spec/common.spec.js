@@ -213,26 +213,24 @@ describe("Site manipulation functions", function() {
       }).catch(done.fail);
   });
 
-  /* common.js's changedFromDefault(site) is broken: it reads
-   * settings.site_default.equals (a method, never called) and does not fall
-   * back to the default for an unseen site, so it throws. Reported as a
-   * product defect; these specs stay pending until it is fixed. popup.js has
-   * its own working copy, covered in popup.spec.js. */
-  xit("reports site settings unchanged by default", function() {
+  /* common.js's changedFromDefault(site) was broken until the ademuri fix
+   * fd4291c landed; it now calls settings.site_default() and compares against
+   * the site's settings, falling back to the default for an unseen site. */
+  it("reports site settings unchanged by default", function() {
     expect(changedFromDefault("example.com")).toBe(false);
   });
 
-  xit("reports site settings changed when a scheme is changed", function() {
+  it("reports site settings changed when a scheme is changed", function() {
     setSiteScheme("example.com", "normal");
     expect(changedFromDefault("example.com")).toBe(true);
   });
 
-  xit("reports site settings changed when a modifier is changed", function() {
+  it("reports site settings changed when a modifier is changed", function() {
     addSiteModifier("example.com", 'kill_background');
     expect(changedFromDefault("example.com")).toBe(true);
   });
 
-  xit("reports site settings unchanged after resetting them", function(done) {
+  it("reports site settings unchanged after resetting them", function(done) {
     setSiteScheme("example.com", "normal");
     addSiteModifier("example.com", 'kill_background');
     expect(changedFromDefault("example.com")).toBe(true);

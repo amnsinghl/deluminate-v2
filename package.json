@@ -5,9 +5,7 @@
   "description": "Invert the luminance of a website to make it easier on the eyes.",
   "scripts": {
     "lint": "eslint *.js",
-    "test": "jasmine",
-    "deploy": "./deploy --release",
-    "deploy-dev": "./deploy"
+    "test": "jasmine"
   },
   "repository": {
     "type": "git",
@@ -29,7 +27,6 @@
   "homepage": "https://deluminate.github.io",
   "devDependencies": {
     "@eslint/js": "^9.8.0",
-    "chrome-webstore-upload-cli": "^1.1.1",
     "eslint": "^9.8.0",
     "globals": "^15.9.0",
     "jasmine": "^2.5.3",
@@ -58,6 +55,6 @@
     }
   },
   "webExt": {
-    "ignoreFiles": ["spec", "deploy"]
+    "ignoreFiles": ["spec"]
   }
 }

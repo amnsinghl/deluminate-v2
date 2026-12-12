@@ -2,78 +2,134 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import jsdom from 'jsdom';
-import * as common from '../common.js';
+import {
+  getSiteSettings,
+  setSiteSettings,
+  resetSiteSchemes,
+  syncStore,
+} from '../common.js';
+import {installChromeFake} from './support/chrome-fake.js';
+import {waitFor} from './support/wait-for.js';
 
-Object.assign(globalThis, common);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-/* Modules are strict mode: this was a bare assignment to the chrome global. */
-globalThis.chrome = {
-  extension: {
-    getBackgroundPage: function() {
-      return {
-        updateTabs: function() {}
-      };
-    }
-  }
-};
+const TAB_SITE = 'popup.deluminate.github.io';
+
+/* popup.js is an ES module now, so onMakeDefault() and changedFromDefault() are
+ * private. Drive the page through its controls and read the result from
+ * #make_default, which popup.js keeps disabled while the site matches the
+ * default. */
+function changeEvent() {
+  return new window.Event('change');
+}
+
+/* Run the popup's update() again without changing anything: a change event on
+ * the filter that is already selected sets the same value and then redraws. */
+function refreshPopup() {
+  document.querySelector('input[name="scheme"]:checked')
+    .dispatchEvent(changeEvent());
+}
+
+function otherFilter() {
+  const current = getSiteSettings(TAB_SITE).filter;
+  const candidate = ['normal', 'smart', 'all', 'noimg']
+    .find(filter => filter !== current);
+  return document.querySelector(`input[name="scheme"][value="${candidate}"]`);
+}
+
+function unsetModifier() {
+  const mods = getSiteSettings(TAB_SITE).mods;
+  return [...document.querySelectorAll('#inversion-options input')]
+    .find(input => !mods.has(input.id));
+}
 
 describe("Popup options", () => {
   beforeAll(function(done) {
-    var optionsHtml = fs.readFileSync(
+    var popupHtml = fs.readFileSync(
       path.join(__dirname, "..", "popup.html"));
-    global.document = jsdom.jsdom(optionsHtml);
+    global.document = jsdom.jsdom(popupHtml);
     global.window = document.defaultView;
+    installChromeFake({tabUrl: `https://${TAB_SITE}/`});
 
-    import('../popup.js').then(() => done(), done.fail);
+    // popup.js loads settings and then draws the page on window load; wait for
+    // the redrawn toggle, which is the last thing init() does.
+    resetSiteSchemes()
+      .then(() => syncStore())
+      .then(() => import('../popup.js'))
+      .then(() => waitFor(
+        () => document.getElementById('toggle').innerHTML
+          .indexOf('Deluminate is') === 0, done),
+        done.fail);
   });
 
-  it("can set the current site settings as the default", function() {
-    setSiteScheme('popup.deluminate.github.io', 'test-scheme');
-    addSiteModifier('popup.deluminate.github.io', 'low-contrast');
+  it("can set the current site settings as the default", function(done) {
+    // Pick a filter and a modifier the way a person does.
+    document.querySelector('input[name="scheme"][value="normal"]')
+      .dispatchEvent(changeEvent());
+    const modifier = document.getElementById('low_contrast');
+    modifier.checked = true;
+    modifier.dispatchEvent(changeEvent());
 
-    /* Have to reset onMakeDefault's closure of "site" to test this. */
-    var site = 'popup.deluminate.github.io';
-    var update = function() {};
-    eval(String(onMakeDefault));
-    onMakeDefault();
-
-    expect(getDefaultScheme()).toEqual('test-scheme');
-    expect(getDefaultModifiers()).toEqual('low-contrast');
+    waitFor(
+      () => !document.getElementById('make_default').disabled,
+      done,
+      function() {
+        document.getElementById('make_default').click();
+        waitFor(
+          () => document.getElementById('make_default').disabled,
+          done,
+          function() {
+            expect(getSiteSettings('').filter).toEqual('normal');
+            expect([...getSiteSettings('').mods]).toEqual(['low_contrast']);
+          });
+      });
   });
 
-  it("reports site settings unchanged by default", function() {
-    /* Have to reset onMakeDefault's closure of "site" to test this. */
-    var site = 'popup.deluminate.github.io';
-    eval(String(changedFromDefault));
-    expect(changedFromDefault()).toBe(false);
+  it("reports site settings unchanged by default", function(done) {
+    // Put the site and the default in agreement: that is the state the popup
+    // reports as unchanged.
+    setSiteSettings(null, getSiteSettings(TAB_SITE));
+    refreshPopup();
+    waitFor(
+      () => document.getElementById('make_default').disabled, done,
+      () => expect(getSiteSettings(TAB_SITE)
+        .equals(getSiteSettings(''))).toBe(true));
   });
 
-  it("reports site settings changed when a scheme is changed", function() {
-    setSiteScheme("popup.deluminate.github.io", "test-scheme");
-    /* Have to reset changedFromDefault's closure of "site" to test this. */
-    var site = 'popup.deluminate.github.io';
-    eval(String(changedFromDefault));
-    expect(changedFromDefault()).toBe(true);
+  it("reports site settings changed when a scheme is changed", function(done) {
+    setSiteSettings(null, getSiteSettings(TAB_SITE));
+    otherFilter().dispatchEvent(changeEvent());
+    waitFor(
+      () => !document.getElementById('make_default').disabled, done,
+      () => expect(getSiteSettings(TAB_SITE)
+        .equals(getSiteSettings(''))).toBe(false));
   });
 
-  it("reports site settings changed when a modifier is changed", function() {
-    addSiteModifier("popup.deluminate.github.io", 'low-contrast');
-    /* Have to reset changedFromDefault's closure of "site" to test this. */
-    var site = 'popup.deluminate.github.io';
-    eval(String(changedFromDefault));
-    expect(changedFromDefault()).toBe(true);
+  it("reports site settings changed when a modifier is changed", function(done) {
+    setSiteSettings(null, getSiteSettings(TAB_SITE));
+    const modifier = unsetModifier();
+    modifier.checked = true;
+    modifier.dispatchEvent(changeEvent());
+    waitFor(
+      () => !document.getElementById('make_default').disabled, done,
+      () => expect(getSiteSettings(TAB_SITE)
+        .equals(getSiteSettings(''))).toBe(false));
   });
 
-  it("reports site settings unchanged after resetting them", function() {
-    setSiteScheme("popup.deluminate.github.io", "test-scheme");
-    addSiteModifier("popup.deluminate.github.io", 'low-contrast');
-    /* Have to reset changedFromDefault's closure of "site" to test this. */
-    var site = 'popup.deluminate.github.io';
-    eval(String(changedFromDefault));
-    expect(changedFromDefault()).toBe(true);
-    resetSiteSchemes();
-    resetSiteModifiers();
-    expect(changedFromDefault()).toBe(false);
+  it("reports site settings unchanged after resetting them", function(done) {
+    setSiteSettings(null, getSiteSettings(TAB_SITE));
+    otherFilter().dispatchEvent(changeEvent());
+    waitFor(
+      () => !document.getElementById('make_default').disabled,
+      done,
+      function() {
+        resetSiteSchemes().then(() => syncStore()).then(() => {
+          refreshPopup();
+          waitFor(
+            () => document.getElementById('make_default').disabled, done,
+            () => expect(getSiteSettings(TAB_SITE)
+              .equals(getSiteSettings(''))).toBe(true));
+        }).catch(done.fail);
+      });
   });
 });

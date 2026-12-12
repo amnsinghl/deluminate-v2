@@ -23,10 +23,13 @@ function changeEvent() {
   return new window.Event('change');
 }
 
-/* Run the popup's update() again without changing anything: a change event on
- * the filter that is already selected sets the same value and then redraws. */
+/* Run the popup's update() again without changing the stored settings:
+ * popup.js redraws after every control event, so dispatch change on the filter
+ * the site already has. Dispatching on whichever radio is checked would store
+ * that radio's value again, which can undo a reset. */
 function refreshPopup() {
-  document.querySelector('input[name="scheme"]:checked')
+  const current = getSiteSettings(TAB_SITE).filter;
+  document.querySelector(`input[name="scheme"][value="${current}"]`)
     .dispatchEvent(changeEvent());
 }
 
@@ -73,7 +76,7 @@ describe("Popup options", () => {
     waitFor(
       () => !document.getElementById('make_default').disabled,
       done,
-      function() {
+      function(done) {
         document.getElementById('make_default').click();
         waitFor(
           () => document.getElementById('make_default').disabled,
@@ -122,7 +125,7 @@ describe("Popup options", () => {
     waitFor(
       () => !document.getElementById('make_default').disabled,
       done,
-      function() {
+      function(done) {
         resetSiteSchemes().then(() => syncStore()).then(() => {
           refreshPopup();
           waitFor(

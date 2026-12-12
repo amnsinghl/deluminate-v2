@@ -4,7 +4,6 @@ import {fileURLToPath} from 'node:url';
 import jsdom from 'jsdom';
 import {
   getSiteSettings,
-  setSiteSettings,
   resetSiteSchemes,
   syncStore,
 } from '../common.js';
@@ -23,10 +22,14 @@ function changeEvent() {
   return new window.Event('change');
 }
 
-/* Run the popup's update() again without changing the stored settings:
- * popup.js redraws after every control event, so dispatch change on the filter
- * the site already has. Dispatching on whichever radio is checked would store
- * that radio's value again, which can undo a reset. */
+function makeDefaultButton() {
+  return document.getElementById('make_default');
+}
+
+/* Redraw the popup without changing the stored settings: popup.js redraws
+ * after every control event, so dispatch change on the filter the site already
+ * has. Dispatching on whichever radio is checked would store that radio's
+ * value again and could undo a reset. */
 function refreshPopup() {
   const current = getSiteSettings(TAB_SITE).filter;
   document.querySelector(`input[name="scheme"][value="${current}"]`)
@@ -46,6 +49,20 @@ function unsetModifier() {
     .find(input => !mods.has(input.id));
 }
 
+/* Each spec starts from its own empty store and a popup drawn from it: the site
+ * falls back to the default, so the button is disabled. Nothing is inherited
+ * from an earlier spec or another file. */
+function resetPopup(done) {
+  installChromeFake({tabUrl: `https://${TAB_SITE}/`});
+  resetSiteSchemes()
+    .then(() => syncStore())
+    .then(() => {
+      refreshPopup();
+      return waitFor(() => makeDefaultButton().disabled);
+    })
+    .then(() => done(), done.fail);
+}
+
 describe("Popup options", () => {
   beforeAll(function(done) {
     var popupHtml = fs.readFileSync(
@@ -61,78 +78,85 @@ describe("Popup options", () => {
       .then(() => import('../popup.js'))
       .then(() => waitFor(
         () => document.getElementById('toggle').innerHTML
-          .indexOf('Deluminate is') === 0, done),
-        done.fail);
+          .indexOf('Deluminate is') === 0))
+      .then(() => done(), done.fail);
   });
 
+  beforeEach(resetPopup);
+
   it("can set the current site settings as the default", function(done) {
-    // Pick a filter and a modifier the way a person does.
+    // The site starts out matching the default...
+    expect(makeDefaultButton().disabled).toBe(true);
+
+    // ...then takes a filter and a modifier the default does not have.
     document.querySelector('input[name="scheme"][value="normal"]')
       .dispatchEvent(changeEvent());
     const modifier = document.getElementById('low-contrast');
     modifier.checked = true;
     modifier.dispatchEvent(changeEvent());
 
-    waitFor(
-      () => !document.getElementById('make_default').disabled,
-      done,
-      function(done) {
-        document.getElementById('make_default').click();
-        waitFor(
-          () => document.getElementById('make_default').disabled,
-          done,
-          function() {
-            expect(getSiteSettings('').filter).toEqual('normal');
-            expect([...getSiteSettings('').mods]).toEqual(['low-contrast']);
-          });
-      });
+    waitFor(() => !makeDefaultButton().disabled)
+      .then(() => {
+        makeDefaultButton().click();
+        return waitFor(() => makeDefaultButton().disabled);
+      })
+      .then(() => {
+        expect(getSiteSettings('').filter).toEqual('normal');
+        expect([...getSiteSettings('').mods]).toEqual(['low-contrast']);
+        done();
+      }, done.fail);
   });
 
-  it("reports site settings unchanged by default", function(done) {
-    // Put the site and the default in agreement: that is the state the popup
-    // reports as unchanged.
-    setSiteSettings(null, getSiteSettings(TAB_SITE));
-    refreshPopup();
-    waitFor(
-      () => document.getElementById('make_default').disabled, done,
-      () => expect(getSiteSettings(TAB_SITE)
-        .equals(getSiteSettings(''))).toBe(true));
+  it("reports site settings unchanged by default", function() {
+    // beforeEach waited for the popup to draw the unchanged state.
+    expect(makeDefaultButton().disabled).toBe(true);
+    expect(getSiteSettings(TAB_SITE).equals(getSiteSettings(''))).toBe(true);
   });
 
   it("reports site settings changed when a scheme is changed", function(done) {
-    setSiteSettings(null, getSiteSettings(TAB_SITE));
+    expect(makeDefaultButton().disabled).toBe(true);
     otherFilter().dispatchEvent(changeEvent());
-    waitFor(
-      () => !document.getElementById('make_default').disabled, done,
-      () => expect(getSiteSettings(TAB_SITE)
-        .equals(getSiteSettings(''))).toBe(false));
+
+    waitFor(() => !makeDefaultButton().disabled)
+      .then(() => {
+        expect(getSiteSettings(TAB_SITE).equals(getSiteSettings('')))
+          .toBe(false);
+        done();
+      }, done.fail);
   });
 
-  it("reports site settings changed when a modifier is changed", function(done) {
-    setSiteSettings(null, getSiteSettings(TAB_SITE));
-    const modifier = unsetModifier();
-    modifier.checked = true;
-    modifier.dispatchEvent(changeEvent());
-    waitFor(
-      () => !document.getElementById('make_default').disabled, done,
-      () => expect(getSiteSettings(TAB_SITE)
-        .equals(getSiteSettings(''))).toBe(false));
-  });
+  it("reports site settings changed when a modifier is changed",
+    function(done) {
+      expect(makeDefaultButton().disabled).toBe(true);
+      const modifier = unsetModifier();
+      modifier.checked = true;
+      modifier.dispatchEvent(changeEvent());
+
+      waitFor(() => !makeDefaultButton().disabled)
+        .then(() => {
+          // Only the modifier differs; the filter is still the default.
+          expect(getSiteSettings(TAB_SITE).filter)
+            .toBe(getSiteSettings('').filter);
+          expect(getSiteSettings(TAB_SITE).equals(getSiteSettings('')))
+            .toBe(false);
+          done();
+        }, done.fail);
+    });
 
   it("reports site settings unchanged after resetting them", function(done) {
-    setSiteSettings(null, getSiteSettings(TAB_SITE));
     otherFilter().dispatchEvent(changeEvent());
-    waitFor(
-      () => !document.getElementById('make_default').disabled,
-      done,
-      function(done) {
-        resetSiteSchemes().then(() => syncStore()).then(() => {
-          refreshPopup();
-          waitFor(
-            () => document.getElementById('make_default').disabled, done,
-            () => expect(getSiteSettings(TAB_SITE)
-              .equals(getSiteSettings(''))).toBe(true));
-        }).catch(done.fail);
-      });
+
+    waitFor(() => !makeDefaultButton().disabled)
+      .then(() => resetSiteSchemes())
+      .then(() => syncStore())
+      .then(() => {
+        refreshPopup();
+        return waitFor(() => makeDefaultButton().disabled);
+      })
+      .then(() => {
+        expect(getSiteSettings(TAB_SITE).equals(getSiteSettings('')))
+          .toBe(true);
+        done();
+      }, done.fail);
   });
 });

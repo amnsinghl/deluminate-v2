@@ -1,33 +1,29 @@
-/* jasmine 2 has no promise support in hooks or specs, and the page scripts
- * load settings asynchronously. Poll for the condition, then run the
- * assertions, then call done.
+/* jasmine 2.99 does not await a promise returned by a spec or a hook, so every
+ * caller bridges explicitly: waitFor(...) resolves, the chain's last step
+ * asserts, and the final .then calls done. A rejection goes to done.fail, so
+ * it fails the owning spec instead of looking like success.
  *
- * `check` may take the done callback when it has more asynchronous work to do
- * (for example a second waitFor); it then owns completion and this function
- * must not call done for it. */
-export function waitFor(predicate, done, check = () => {}) {
+ * Poll until the predicate is true. The predicate may throw; its error is the
+ * rejection. timeoutMs bounds the wait so a stuck page fails the spec instead
+ * of hanging the run. */
+export function waitFor(predicate, timeoutMs = 2000) {
   const started = Date.now();
-  (function poll() {
-    let ready = false;
-    try {
-      ready = Boolean(predicate());
-    } catch (err) {
-      return done.fail(err);
-    }
-    if (ready) {
+  return new Promise((resolve, reject) => {
+    (function poll() {
+      let ready;
       try {
-        if (check.length > 0) {
-          return check(done);
-        }
-        check();
+        ready = Boolean(predicate());
       } catch (err) {
-        return done.fail(err);
+        return reject(err);
       }
-      return done();
-    }
-    if (Date.now() - started > 2000) {
-      return done.fail(new Error('waitFor timed out'));
-    }
-    setTimeout(poll, 5);
-  })();
+      if (ready) {
+        return resolve();
+      }
+      if (Date.now() - started > timeoutMs) {
+        return reject(new Error(
+          `waitFor timed out after ${timeoutMs}ms`));
+      }
+      setTimeout(poll, 5);
+    })();
+  });
 }

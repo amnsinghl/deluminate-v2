@@ -113,7 +113,7 @@ function migrateV1toV2(v1) {
     .split("-").slice(1).join("-") || "normal"
     ;
   const schemeToFilter = (scheme) => {
-    const computed = (scheme ?? `filter-${defaultFilter}`)
+    const computed = (typeof scheme === "string" ? scheme : `filter-${defaultFilter}`)
       .split("-").slice(1).join("-") || "normal";
     /* A value the Filter map does not have would throw in SiteSettings and
      * leave the store unready forever. `in` would also accept names on the

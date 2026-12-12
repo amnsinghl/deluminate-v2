@@ -183,21 +183,41 @@ function messageDispatcher(request, sender, sendResponse) {
   sendResponse();
 }
 
+/* Tab ids already injected for their current document. A navigation fires
+ * onUpdated twice, "loading" then "complete", and the ping can fail for both:
+ * at "loading" the new document has no content script, and at "complete" the
+ * script injected a moment earlier has not answered yet. deluminate.js guards
+ * itself, chrome.scripting.insertCSS does not, so the second sheet attaches.
+ * The set is per document and per worker: a worker restart empties it, which is
+ * what lets an extension reload inject again. */
+const injectedDocuments = new Set();
+
 function init() {
   console.log("Initializing service worker.");
   chrome.runtime.onMessage.addListener(messageDispatcher);
 
   chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+    if (changeInfo.status === "loading") {
+      /* A new document has committed on this tab. */
+      injectedDocuments.delete(tabId);
+    }
     if (changeInfo.url || changeInfo.status === "loading" || changeInfo.status === "complete") {
       chrome.tabs.sendMessage(tabId, {pingTab: true}, {}, (response) => {
         // If it bombs out, unable to receive a message, then the JS needs to
-        // be reinjected.
+        // be reinjected, once for this document.
         if (chrome.runtime.lastError || !response) {
+          if (injectedDocuments.has(tabId)) {
+            return;
+          }
+          injectedDocuments.add(tabId);
           console.log(`Tab updated, reinjecting ${tab.url}: ${JSON.stringify(changeInfo)}`);
           injectTab(tab);
         }
       });
     }
+  });
+  chrome.tabs.onRemoved.addListener((tabId) => {
+    injectedDocuments.delete(tabId);
   });
   /* Ensure tab CSS is re-inserted into replaced tabs. */
   chrome.tabs.onReplaced.addListener(function (addedTabId) {

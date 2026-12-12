@@ -2,7 +2,8 @@
   "spec_dir": "spec",
   "spec_files": [
     "d2-02-*.spec.js",
-    "fork-*.spec.js"
+    "fork-*.spec.js",
+    "repro_injection.spec.js"
   ],
   "helpers": [],
   "stopSpecOnExpectationFailure": false,

@@ -277,6 +277,20 @@ describe('1f0f84a: a corrupt v1 settings blob does not kill the migration',
         expect(common.isStoreReady()).toBe(true);
       });
 
+    it('treats a parsed non-object blob as empty', async () => {
+      /* JSON.parse succeeds for all three; only an object is a settings map. */
+      for (const blob of ['null', '5', '[]']) {
+        await migrate({
+          enabled: 'true',
+          scheme: 'filter-smart',
+          sitemodifiers: blob,
+          siteschemes: JSON.stringify({[SITE]: 'filter-dim2'}),
+        });
+        expect(storedRow(SITE)[1]).toBe('dim2');
+        expect(common.isStoreReady()).toBe(true);
+      }
+    });
+
     it('migrates when siteschemes is corrupt and keeps the site modifiers',
       async () => {
         await migrate({

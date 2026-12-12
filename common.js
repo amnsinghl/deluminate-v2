@@ -93,11 +93,18 @@ function parseSiteMods(sitemods) {
 const toBool = (str) => str !== "false" && Boolean(str);
 
 function safeJsonParse(str, fallback) {
+  let parsed;
   try {
-    return JSON.parse(str);
+    parsed = JSON.parse(str);
   } catch {
     return fallback;
   }
+  /* JSON.parse("null") is null and Object.keys(null) throws; a number or an
+   * array is not a settings map either. */
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return fallback;
+  }
+  return parsed;
 }
 
 function migrateV1toV2(v1) {

@@ -5,7 +5,8 @@
     "css_selectors.spec.js",
     "youtube_iframe.spec.js",
     "fork-*.spec.js",
-    "repro_injection.spec.js"
+    "repro_injection.spec.js",
+    "inject-once.spec.js"
   ],
   "helpers": [],
   "stopSpecOnExpectationFailure": false,

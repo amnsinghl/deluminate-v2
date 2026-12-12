@@ -78,6 +78,7 @@ const chromeFake = {
   tabs: {
     onUpdated: {addListener() {}},
     onReplaced: {addListener() {}},
+    onRemoved: {addListener() {}},
     sendMessage(tabId, message, options, callback) {
       tabMessages.push({tabId, message});
       if (typeof callback === 'function') callback();

@@ -2,6 +2,7 @@
   "spec_dir": "spec",
   "spec_files": [
     "d2-02-*.spec.js",
+    "css_selectors.spec.js",
     "fork-*.spec.js",
     "repro_injection.spec.js"
   ],

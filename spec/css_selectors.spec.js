@@ -1,0 +1,75 @@
+import { createRequire } from 'node:module';
+import * as fs from 'node:fs';
+
+import {
+  REINVERT_FILTER,
+  computedFilter,
+  parseRules,
+} from './support/deluminate_css.js';
+
+const require = createRequire(import.meta.url);
+const { jsdom } = require('jsdom');
+
+/* Proof for the port of ademuri/deluminate a5beb8c, converted from the donor's
+ * mocha spec.
+ *
+ * This is a correctness fix for Firefox, not a modernisation. The extension
+ * ships a Firefox manifest, and deluminate.css reaches Firefox through
+ * web_accessible_resources. `:-webkit-any()` is a Chromium-only alias that
+ * Firefox drops at parse time, so every rule written with it is discarded
+ * there: images, video and canvas were never re-inverted in Firefox 1.1.0.
+ * `:is()` is the standard spelling and both engines accept it.
+ *
+ * The fixture is a smart-mode page. html's `hc` value is what deluminate.js
+ * writes: the scheme, a space, then the modifiers (`dynamic` is on by default).
+ * `looks-dark` is not set, so the `:not([hc*="dynamic"][looks-dark])` guard on
+ * these rules is satisfied. See spec/support/deluminate_css.js for why the
+ * selectors are matched through a helper rather than jsdom's own cascade. */
+
+const CSS = fs.readFileSync(new URL('../deluminate.css', import.meta.url), 'utf8');
+const RULES = parseRules(CSS);
+
+const FIXTURE = `<!DOCTYPE html>
+  <html hc="delumine-smart dynamic">
+    <body>
+      <img id="jpg-img" src="image.jpg">
+      <img id="webp-img" src="image.webp">
+      <img id="png-img" src="image.png">
+      <img id="gif-img" src="image.gif">
+      <div id="jpg-bg" deluminate_imageType="jpg"></div>
+      <div id="png-bg" deluminate_imageType="png"></div>
+    </body>
+  </html>`;
+
+const page = jsdom(FIXTURE);
+const byId = id => page.getElementById(id);
+
+describe('CSS Selector Logic', () => {
+  it('spells the re-invert rules with :is(), which Firefox keeps', () => {
+    // `:-webkit-any()` is dropped by Firefox, so a rule using it never matches
+    // there and the content it re-inverts stays inverted.
+    expect(CSS).not.toContain(':-webkit-any');
+
+    const reInvertRules = RULES.filter(rule =>
+      rule.declarations.some(
+        declaration =>
+          declaration.property === 'filter' && declaration.value === REINVERT_FILTER,
+      ),
+    );
+    expect(reInvertRules.length).toBeGreaterThan(0);
+    // a5beb8c rewrote ten `:-webkit-any()` occurrences (two rules hold a pair).
+    expect(CSS.match(/:is\(/g).length).toBeGreaterThanOrEqual(10);
+  });
+
+  it('should match JPG images for reinversion', () => {
+    expect(computedFilter(byId('jpg-img'), RULES)).toBe(REINVERT_FILTER);
+    expect(computedFilter(byId('webp-img'), RULES)).toBe(REINVERT_FILTER);
+    expect(computedFilter(byId('jpg-bg'), RULES)).toBe(REINVERT_FILTER);
+  });
+
+  it('should NOT match PNG images for reinversion (they stay inverted)', () => {
+    expect(computedFilter(byId('png-img'), RULES)).toBe('');
+    expect(computedFilter(byId('gif-img'), RULES)).toBe('');
+    expect(computedFilter(byId('png-bg'), RULES)).toBe('');
+  });
+});

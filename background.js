@@ -9,6 +9,7 @@ import {
   setSiteScheme,
   getGlobalSettings,
   getStoreRevision,
+  getWorkerGeneration,
   isStoreReady,
   whenStoreReady,
   isDisallowedUrl,
@@ -82,8 +83,8 @@ async function injectTabCSS(tab) {
 }
 
 // The state a page should paint, built only from a loaded settings snapshot.
-// The revision ties the answer to that snapshot so the page can ignore an
-// answer that arrives after a newer one.
+// The worker generation and revision tie the answer to that snapshot so the
+// page can ignore an answer that arrives after a newer one.
 function pageState(url) {
   const siteSettings = getSiteSettings(url);
   return {
@@ -91,6 +92,7 @@ function pageState(url) {
     'scheme': Filter[siteSettings.filter],
     'modifiers': [...siteSettings.mods].map(mod => Modifier[mod]),
     'settings': getGlobalSettings(),
+    'generation': getWorkerGeneration(),
     'revision': getStoreRevision(),
   };
 }

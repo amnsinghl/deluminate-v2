@@ -4,6 +4,7 @@ let backdrop;
 let animGifHandler;
 let newImageHandler;
 let rootWatcher;
+let lastAppliedGeneration = -1;
 let lastAppliedRevision = -1;
 const rootAttribute = "hc";
 
@@ -18,9 +19,19 @@ function onExtensionMessage(request, sender, sendResponse) {
     addCSSLink();
     return;
   }
-  if (typeof request.revision === 'number') {
-    // Answers can arrive after a newer one (a delayed init reply next to a
+  if (typeof request.generation === 'number') {
+    // The worker's revision counter restarts when the worker restarts, so
+    // order by worker generation first and revision only within a generation.
+    // Answers can also arrive after a newer one (a delayed init reply next to a
     // broadcast update). Never let an older settings snapshot win.
+    const revision = typeof request.revision === 'number' ? request.revision : 0;
+    const isNewer = request.generation > lastAppliedGeneration
+      || (request.generation === lastAppliedGeneration
+        && revision >= lastAppliedRevision);
+    if (!isNewer) return;
+    lastAppliedGeneration = request.generation;
+    lastAppliedRevision = revision;
+  } else if (typeof request.revision === 'number') {
     if (request.revision < lastAppliedRevision) return;
     lastAppliedRevision = request.revision;
   }

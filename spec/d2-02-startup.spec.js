@@ -29,6 +29,7 @@ const tabMessages = [];
 let workerListener = null;
 let pageListener = null;
 let common = null;
+let baseGeneration = null;
 let getAll = () => Promise.resolve([{id: 1, tabs: [{id: 1, url: SITE_URL}]}]);
 
 const chromeFake = {
@@ -142,6 +143,8 @@ describe('D2-02 startup barrier', () => {
     expect(initResponses[0].enabled).toBe(false);
     expect(initResponses[0].scheme).toBe('normal');
     expect(typeof initResponses[0].revision).toBe('number');
+    expect(typeof initResponses[0].generation).toBe('number');
+    baseGeneration = initResponses[0].generation;
     expect(document.documentElement.hasAttribute('hc')).toBe(false);
     expect(document.getElementById('deluminate_backdrop')).toBe(null);
   });
@@ -176,36 +179,69 @@ describe('D2-02 startup barrier', () => {
     expect(typeof tabMessages[0].message.revision).toBe('number');
   });
 
-  it('ignores an answer from an older settings snapshot', () => {
+  it('ignores an answer from an older revision within one worker generation', () => {
     const newer = {
       enabled: true,
       scheme: 'noinvert-dim2',
       modifiers: [],
       settings: {},
-      revision: 20,
+      generation: baseGeneration,
+      revision: 5,
     };
     pageListener(newer, {}, () => {});
     expect(document.documentElement.getAttribute('hc')).toContain('noinvert-dim2');
 
-    // Delivered late: must not overwrite the newer state.
+    // Same worker, older snapshot: must not overwrite the newer state.
     const older = {
       enabled: false,
       scheme: 'normal',
       modifiers: [],
       settings: {},
-      revision: 19,
+      generation: baseGeneration,
+      revision: 4,
     };
     pageListener(older, {}, () => {});
     expect(document.documentElement.getAttribute('hc')).toContain('noinvert-dim2');
+  });
 
-    const newest = {
+  it('accepts a later worker generation even when its revision is lower', () => {
+    // The worker restarted: its revision counter starts over, so a lower
+    // revision from a later generation is still the newest snapshot.
+    const restarted = {
+      enabled: true,
+      scheme: 'noinvert-dim3',
+      modifiers: [],
+      settings: {},
+      generation: baseGeneration + 1,
+      revision: 1,
+    };
+    pageListener(restarted, {}, () => {});
+    expect(document.documentElement.getAttribute('hc')).toContain('noinvert-dim3');
+  });
+
+  it('ignores an answer from an earlier worker generation at any revision', () => {
+    const earlierWorker = {
       enabled: false,
       scheme: 'normal',
       modifiers: [],
       settings: {},
-      revision: 21,
+      generation: baseGeneration - 1,
+      revision: 9999,
     };
-    pageListener(newest, {}, () => {});
+    pageListener(earlierWorker, {}, () => {});
+    expect(document.documentElement.getAttribute('hc')).toContain('noinvert-dim3');
+  });
+
+  it('clears the page when a newer snapshot turns it off', () => {
+    const off = {
+      enabled: false,
+      scheme: 'normal',
+      modifiers: [],
+      settings: {},
+      generation: baseGeneration + 1,
+      revision: 2,
+    };
+    pageListener(off, {}, () => {});
     expect(document.documentElement.hasAttribute('hc')).toBe(false);
     expect(document.getElementById('deluminate_backdrop')).toBe(null);
   });

@@ -5,6 +5,12 @@ const DEFAULT_FILTER = DEFAULT_SCHEME.split("-").slice(1).join("-");
 const storeCache = {};
 let settings = new Settings(DEFAULT_FILTER);
 
+// Identifies this worker instance. The settings revision resets when the
+// worker restarts, so pages order snapshots by (generation, revision). Set
+// once per worker so it stays stable for its lifetime and later for a later
+// worker.
+const workerGeneration = Date.now();
+
 // Settings readiness. Handlers are registered at startup, but nothing may
 // answer a page from the guessed defaults below until one validated snapshot
 // has been read from storage.
@@ -167,6 +173,10 @@ export function isStoreReady() {
 
 export function getStoreRevision() {
   return storeState.revision;
+}
+
+export function getWorkerGeneration() {
+  return workerGeneration;
 }
 
 // Resolves once one validated settings snapshot has loaded. Callers that

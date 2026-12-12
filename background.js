@@ -29,12 +29,15 @@ async function injectContentScripts() {
 async function injectTab(tab) {
   const url = tab.url;
   if (url.indexOf('chrome') == 0 || url.indexOf('about') == 0) {
-    return [];
+    return true;
   }
-  return await Promise.allSettled([
+  const results = await Promise.allSettled([
     injectTabJS(tab),
     injectTabCSS(tab),
   ]);
+  /* A rejected injector means a sheet is missing, so the document is not done. */
+  return results.every(result =>
+    result.status === 'fulfilled' && result.value !== false);
 }
 
 function tabSummary(tab) {
@@ -51,11 +54,13 @@ async function injectTabJS(tab) {
       injectImmediately: true,
     });
     console.log(`Done injecting JS into tab: ${tabSummary(tab)}`);
+    return true;
   } catch (err) {
     // Don't bother logging the expected error in this case.
     if (tab.url.indexOf('chrome') != 0 && tab.url.indexOf('about') != 0) {
       console.log('Error injecting JS into tab:', tab.url, err, tabSummary(tab));
     }
+    return false;
   }
 }
 
@@ -68,6 +73,7 @@ async function injectTabCSS(tab) {
       files: ["deluminate.css"],
     });
     console.log(`Done injecting CSS into tab: ${tabSummary(tab)}`);
+    return true;
   } catch (err) {
     // Don't bother logging the expected error in this case.
     if (url.indexOf('chrome') != 0 && url.indexOf('about') != 0) {
@@ -79,6 +85,7 @@ async function injectTabCSS(tab) {
     console.log("Telling tab to inject manually.");
     chrome.tabs.sendMessage(tab.id, {manual_css: true});
     */
+    return false;
   }
 }
 
@@ -183,35 +190,53 @@ function messageDispatcher(request, sender, sendResponse) {
   sendResponse();
 }
 
-/* Tab ids already injected for their current document. A navigation fires
- * onUpdated twice, "loading" then "complete", and the ping can fail for both:
- * at "loading" the new document has no content script, and at "complete" the
- * script injected a moment earlier has not answered yet. deluminate.js guards
- * itself, chrome.scripting.insertCSS does not, so the second sheet attaches.
- * The set is per document and per worker: a worker restart empties it, which is
- * what lets an extension reload inject again. */
-const injectedDocuments = new Set();
+/* Tab ids mapped to the outcome of the injection started for their current
+ * document. A navigation fires onUpdated twice, "loading" then "complete", and
+ * the ping can fail for both: at "loading" the new document has no content
+ * script, and at "complete" the script injected a moment earlier has not
+ * answered yet. deluminate.js guards itself, chrome.scripting.insertCSS does
+ * not, so a second sheet attaches.
+ *
+ * The promise is stored before it is awaited, so a ping that arrives while the
+ * first injection is running waits for its outcome: a failure is retried, a
+ * success is not. The map is per worker; a restart empties it, which is what
+ * lets an extension reload inject again. */
+const injectedDocuments = new Map();
+
+/* Start an injection and record it before any await. */
+function injectDocument(tab) {
+  const attempt = injectTab(tab);
+  injectedDocuments.set(tab.id, attempt);
+  return attempt;
+}
 
 function init() {
   console.log("Initializing service worker.");
   chrome.runtime.onMessage.addListener(messageDispatcher);
 
   chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
-    if (changeInfo.status === "loading") {
-      /* A new document has committed on this tab. */
+    if (changeInfo.status === "loading" || changeInfo.status === "unloaded") {
+      /* A new document has committed on this tab, or the old one is gone. */
       injectedDocuments.delete(tabId);
     }
     if (changeInfo.url || changeInfo.status === "loading" || changeInfo.status === "complete") {
       chrome.tabs.sendMessage(tabId, {pingTab: true}, {}, (response) => {
         // If it bombs out, unable to receive a message, then the JS needs to
-        // be reinjected, once for this document.
+        // be reinjected. An earlier attempt that failed is retried; one that
+        // succeeded is not.
         if (chrome.runtime.lastError || !response) {
-          if (injectedDocuments.has(tabId)) {
-            return;
+          const previous = injectedDocuments.get(tabId);
+          if (previous) {
+            previous.then(ok => {
+              if (!ok) {
+                console.log(`Tab updated, retrying injection ${tab.url}: ${JSON.stringify(changeInfo)}`);
+                injectDocument(tab);
+              }
+            });
+          } else {
+            console.log(`Tab updated, reinjecting ${tab.url}: ${JSON.stringify(changeInfo)}`);
+            injectDocument(tab);
           }
-          injectedDocuments.add(tabId);
-          console.log(`Tab updated, reinjecting ${tab.url}: ${JSON.stringify(changeInfo)}`);
-          injectTab(tab);
         }
       });
     }
@@ -220,10 +245,14 @@ function init() {
     injectedDocuments.delete(tabId);
   });
   /* Ensure tab CSS is re-inserted into replaced tabs. */
-  chrome.tabs.onReplaced.addListener(function (addedTabId) {
+  chrome.tabs.onReplaced.addListener(function (addedTabId, removedTabId) {
+    /* Both ids describe documents that are gone; the added tab gets a fresh
+     * entry when it is injected below. */
+    injectedDocuments.delete(addedTabId);
+    injectedDocuments.delete(removedTabId);
     chrome.tabs.get(addedTabId, function(tab) {
       console.log("Tab replaced, reinjecting:", tab.url);
-      injectTab(tab);
+      injectDocument(tab);
     });
   });
 

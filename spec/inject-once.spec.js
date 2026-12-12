@@ -1,14 +1,15 @@
-/* The worker injects on every tabs.onUpdated event whose ping goes unanswered.
- * A navigation fires two of them, "loading" and "complete". At "loading" the
- * new document has no content script yet, so the ping fails and the tab is
- * injected; at "complete" the script injected a moment earlier has not answered
- * (or the ping is not live), so the ping fails again and a second sheet
- * attaches. deluminate.js guards itself, chrome.scripting.insertCSS does not.
+/* The worker injects when a tab update's ping goes unanswered. A navigation
+ * fires two updates, "loading" and "complete", and the ping can fail for both:
+ * at "loading" the new document has no content script, and at "complete" the
+ * script injected a moment earlier has not answered yet. deluminate.js guards
+ * itself, chrome.scripting.insertCSS does not, so a second sheet attaches.
  *
- * This drives the real onUpdated handler from background.js against a fake
- * chrome API that counts the injections. A fresh module URL gives a fresh
- * worker instance, because init() runs at import time and another spec already
- * imported background.js. */
+ * The marker therefore has to record the outcome, not the attempt: an
+ * injection that rejected must be retried when the next ping fails, and one
+ * that succeeded must not. These specs drive the real onUpdated/onReplaced
+ * handlers against a fake chrome API that counts the injections. A fresh
+ * module URL gives a fresh worker instance, because init() runs at import time
+ * and another spec already imported background.js. */
 
 const SITE_URL = 'https://example.com/index.html';
 const TAB_ID = 7;
@@ -18,14 +19,18 @@ function flush() {
 }
 
 let updatedListeners = [];
+let replacedListeners = [];
 let removedListeners = [];
 let counts = {executeScript: 0, insertCSS: 0};
+let cssCalls = [];
 let importCount = 0;
 
-function installChrome() {
+function installChrome(options = {}) {
   updatedListeners = [];
+  replacedListeners = [];
   removedListeners = [];
   counts = {executeScript: 0, insertCSS: 0};
+  cssCalls = [];
 
   const chromeFake = {
     runtime: {
@@ -47,7 +52,7 @@ function installChrome() {
     windows: {getAll: () => Promise.resolve([])},
     tabs: {
       onUpdated: {addListener(fn) { updatedListeners.push(fn); }},
-      onReplaced: {addListener() {}},
+      onReplaced: {addListener(fn) { replacedListeners.push(fn); }},
       onRemoved: {addListener(fn) { removedListeners.push(fn); }},
       get(tabId, callback) { callback({id: tabId, url: SITE_URL}); },
       sendMessage(tabId, message, options, callback) {
@@ -66,7 +71,11 @@ function installChrome() {
       },
       insertCSS() {
         counts.insertCSS += 1;
-        return Promise.resolve();
+        const fail = Boolean(options.failFirstCSS) && counts.insertCSS === 1;
+        cssCalls.push(fail ? 'reject' : 'resolve');
+        return fail
+          ? Promise.reject(new Error('insertCSS failed'))
+          : Promise.resolve();
       },
     },
     action: {setTitle() {}},
@@ -75,39 +84,114 @@ function installChrome() {
   return chromeFake;
 }
 
-function tabUpdated(status) {
-  const tab = {id: TAB_ID, url: SITE_URL};
-  for (const listener of updatedListeners) {
-    listener(TAB_ID, {status, url: SITE_URL}, tab);
-  }
+async function startWorker(options) {
+  globalThis.chrome = installChrome(options);
+  await import(`../background.js?inject-once=${++importCount}`);
+  /* init()'s async IIFE syncs the store and injects into open windows. */
+  await flush();
+  expect(updatedListeners.length).toBe(1);
+  expect(replacedListeners.length).toBe(1);
+  expect(removedListeners.length).toBe(1);
+  return {
+    counts: () => counts,
+    cssCalls: () => cssCalls,
+    updated(status) {
+      const changeInfo = {status};
+      if (status !== 'unloaded') changeInfo.url = SITE_URL;
+      const tab = {id: TAB_ID, url: SITE_URL};
+      for (const listener of updatedListeners) {
+        listener(TAB_ID, changeInfo, tab);
+      }
+    },
+    replaced(addedTabId, removedTabId) {
+      for (const listener of replacedListeners) {
+        listener(addedTabId, removedTabId);
+      }
+    },
+  };
 }
 
 describe('Background injects once per document', () => {
-  beforeAll(async () => {
-    globalThis.chrome = installChrome();
+  beforeAll(() => {
     Object.defineProperty(globalThis, 'navigator', {
       value: {appVersion: 'test'},
       configurable: true,
     });
-    await import(`../background.js?inject-once=${++importCount}`);
-    /* init()'s async IIFE syncs the store and injects into open windows. */
-    await flush();
-    expect(updatedListeners.length).toBe(1);
-    expect(removedListeners.length).toBe(1);
   });
 
   it('injects once for one navigation, then again for the next document',
     async () => {
-      tabUpdated('loading');
+      const worker = await startWorker();
+      worker.updated('loading');
       await flush();
-      tabUpdated('complete');
+      worker.updated('complete');
       await flush();
 
-      expect(counts).toEqual({executeScript: 1, insertCSS: 1});
+      expect(worker.counts()).toEqual({executeScript: 1, insertCSS: 1});
 
       /* A new document has committed on the same tab. */
-      tabUpdated('loading');
+      worker.updated('loading');
       await flush();
-      expect(counts).toEqual({executeScript: 2, insertCSS: 2});
+      expect(worker.counts()).toEqual({executeScript: 2, insertCSS: 2});
     });
+
+  it('retries when the injection failed and the next ping fails', async () => {
+    const worker = await startWorker({failFirstCSS: true});
+    worker.updated('loading');
+    await flush();
+    worker.updated('complete');
+    await flush();
+    await flush();
+
+    expect(worker.counts()).toEqual({executeScript: 2, insertCSS: 2});
+    /* The first sheet never attached; the retry is the one that did. */
+    expect(worker.cssCalls()).toEqual(['reject', 'resolve']);
+  });
+
+  it('does not retry an injection that succeeded', async () => {
+    /* Cannot fail on 980f76b: it already skipped the second event. It guards
+     * the promise path, where a wrong success reading would retry. */
+    const worker = await startWorker();
+    worker.updated('loading');
+    await flush();
+    worker.updated('complete');
+    await flush();
+    await flush();
+
+    expect(worker.counts()).toEqual({executeScript: 1, insertCSS: 1});
+  });
+
+  it('injects again into a replaced tab that is already in the map',
+    async () => {
+      /* Cannot fail on 980f76b: it injected unconditionally there. It guards
+       * the new map, so a replaced tab is deleted and re-injected. */
+      const worker = await startWorker();
+      worker.updated('loading');
+      await flush();
+      worker.updated('complete');
+      await flush();
+      expect(worker.counts()).toEqual({executeScript: 1, insertCSS: 1});
+
+      worker.replaced(TAB_ID, 99);
+      await flush();
+      expect(worker.counts()).toEqual({executeScript: 2, insertCSS: 2});
+    });
+
+  it('injects again after the tab is unloaded', async () => {
+    const worker = await startWorker();
+    worker.updated('loading');
+    await flush();
+    worker.updated('complete');
+    await flush();
+    expect(worker.counts()).toEqual({executeScript: 1, insertCSS: 1});
+
+    /* An unloaded tab has no document, so the next document must inject. */
+    worker.updated('unloaded');
+    await flush();
+    worker.updated('complete');
+    await flush();
+    await flush();
+
+    expect(worker.counts()).toEqual({executeScript: 2, insertCSS: 2});
+  });
 });

@@ -73,3 +73,18 @@ describe('CSS Selector Logic', () => {
     expect(computedFilter(byId('png-bg'), RULES)).toBe('');
   });
 });
+
+/* The helper matches rules one at a time; it cannot rank them the way a browser
+ * does. This shape is where that matters: the dynamic+looks-dark rule is
+ * (0,3,1) and beats the low-contrast rule (0,2,1) whatever the source order, so
+ * a last-one-wins answer would name the wrong filter. It has to refuse. */
+describe('Rules whose winner depends on specificity', () => {
+  it('throws instead of returning one of the conflicting filters', () => {
+    const conflicted = jsdom(`<!DOCTYPE html>
+      <html hc="delumine-smart low-contrast dynamic" looks-dark>
+        <body></body>
+      </html>`);
+    expect(() => computedFilter(conflicted.documentElement, RULES))
+      .toThrowError(/cannot order/);
+  });
+});

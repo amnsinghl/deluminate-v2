@@ -1,3 +1,30 @@
+Deluminate v2
+=============
+
+This is a maintained fork of Deluminate, the extension that inverts page
+luminance so bright sites are easier on the eyes. It exists because the
+original extension stopped receiving development while its backlog kept
+growing.
+
+- **Upstream:** the canonical source before this fork was
+  [codeberg.org/abstiles/deluminate](https://codeberg.org/abstiles/deluminate),
+  last commit May 2026, release 1.1.0. The
+  [GitHub mirror](https://github.com/abstiles/deluminate) last changed in
+  August 2024 and carries 255 open issues and two open pull requests.
+- **Why v2:** reading the 1.1.0 source, the startup path can answer a page
+  before the stored settings have loaded, which turns the extension back on
+  after it was disabled; settings writes compete, and Normal can get stuck.
+  These are the most-reported failures in the backlog and they are still
+  present in the released code. This fork works through the open reports in
+  priority order, starting with the controls, and keeps the existing modes,
+  popup and per-site settings.
+- **Relationship to upstream:** an independent fork by Aman Singhal, not
+  affiliated with the original author or the Chrome Web Store listing. Issues
+  and pull requests are welcome here. Nothing is published to the original
+  listing without the original maintainer's involvement.
+
+Licensed BSD-2-Clause, as upstream. Original author: Anjou Stiles.
+
 Deluminate
 ==========
 

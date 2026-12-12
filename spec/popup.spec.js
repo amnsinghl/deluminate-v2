@@ -103,8 +103,8 @@ describe("Popup options", () => {
       .then(() => {
         expect(getSiteSettings('').filter).toEqual('normal');
         expect([...getSiteSettings('').mods]).toEqual(['low-contrast']);
-        done();
-      }, done.fail);
+      })
+      .then(() => done(), done.fail);
   });
 
   it("reports site settings unchanged by default", function() {
@@ -121,8 +121,8 @@ describe("Popup options", () => {
       .then(() => {
         expect(getSiteSettings(TAB_SITE).equals(getSiteSettings('')))
           .toBe(false);
-        done();
-      }, done.fail);
+      })
+      .then(() => done(), done.fail);
   });
 
   it("reports site settings changed when a modifier is changed",
@@ -139,8 +139,8 @@ describe("Popup options", () => {
             .toBe(getSiteSettings('').filter);
           expect(getSiteSettings(TAB_SITE).equals(getSiteSettings('')))
             .toBe(false);
-          done();
-        }, done.fail);
+        })
+        .then(() => done(), done.fail);
     });
 
   it("reports site settings unchanged after resetting them", function(done) {
@@ -156,7 +156,7 @@ describe("Popup options", () => {
       .then(() => {
         expect(getSiteSettings(TAB_SITE).equals(getSiteSettings('')))
           .toBe(true);
-        done();
-      }, done.fail);
+      })
+      .then(() => done(), done.fail);
   });
 });

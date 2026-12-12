@@ -49,6 +49,17 @@ describe('waitFor', () => {
           });
     });
 
+  it('rejects when the predicate returns a promise', function(done) {
+    // A promise is not a condition: treating it as truthy would resolve before
+    // the predicate had run to completion. The helper rejects it instead.
+    waitFor(() => Promise.resolve(false), 30).then(
+      () => done.fail('waitFor resolved for an asynchronous predicate'),
+      err => {
+        expect(err.message).toBe('waitFor predicate must be synchronous');
+        done();
+      });
+  });
+
   it('rejects when the predicate throws', function(done) {
     waitFor(() => {
       throw new Error('predicate failed');

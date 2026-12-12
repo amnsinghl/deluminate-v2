@@ -14,7 +14,14 @@
  *
  * 59070c3 replaces Set.prototype.union/difference, which need Chrome 122+ /
  * Firefox 127+, with portable Set operations. Node 25 provides both, so the
- * spec deletes them first to prove the fallback actually runs. */
+ * spec deletes them first to prove the fallback actually runs.
+ *
+ * bdfbbda's common.js hunk is the fourth defect: migrateV1toV2 emitted the
+ * 1.1.0 modifier ids `killbg`/`forceinput` while the popup, the stylesheet and
+ * utils.js all use `kill_background`/`force_text`. A migrated v1 profile
+ * therefore stored ids no CSS rule matches. The migration is driven here the
+ * way the worker drives it (offscreen document answering with the v1
+ * localStorage payload), because migrateV1toV2 is not exported. */
 
 const SITE = 'example.com';
 
@@ -137,3 +144,66 @@ describe('59070c3: site modifiers without Set.prototype.union/difference', () =>
     expect([...common.getSiteSettings(SITE).mods]).toEqual([]);
   });
 });
+
+describe('bdfbbda: v1 migration uses the modifier ids the stylesheet matches',
+  () => {
+    const SITE = 'example.com';
+
+    /* The v1 payload a 1.1.0 profile leaves in localStorage: both global
+     * modifier flags set, and the same two modifiers chosen for one site. */
+    const V1 = {
+      enabled: 'true',
+      scheme: 'filter-smart',
+      kill_background: 'true',
+      force_text: 'true',
+      sitemodifiers: JSON.stringify({
+        [SITE]: 'kill_background force_text',
+      }),
+      siteschemes: '{}',
+    };
+
+    beforeAll(async () => {
+      common = await import('../common.js');
+    });
+
+    async function migrate() {
+      installStorage({});
+      globalThis.chrome.offscreen = {
+        createDocument() {
+          return Promise.resolve();
+        },
+      };
+      /* The offscreen document answers with the copied localStorage, the way
+       * migrate.js' sendResponse({localStorage}) does. */
+      globalThis.chrome.runtime.sendMessage = () =>
+        Promise.resolve({localStorage: V1});
+      await common.syncStore();
+    }
+
+    /* The stored row is [site, filter, ...mods]; those mods become the `hc`
+     * attribute the stylesheet matches. v2 serializes a site with a trailing
+     * slash, so example.com is stored as example.com/. */
+    function storedMods(domain) {
+      const row = store.sites.find(entry =>
+        entry[0] === domain || entry[0] === `${domain}/`);
+      if (!row) {
+        throw new Error(`no settings row for ${JSON.stringify(domain)}`);
+      }
+      return row.slice(2);
+    }
+
+    it('stores kill_background and force_text for the default settings',
+      async () => {
+        await migrate();
+        expect(storedMods('')).toContain('kill_background');
+        expect(storedMods('')).toContain('force_text');
+      });
+
+    it('stores kill_background and force_text for a site with modifiers',
+      async () => {
+        await migrate();
+        expect(storedMods(SITE)).toEqual(['kill_background', 'force_text']);
+        expect([...common.getSiteSettings(SITE).mods])
+          .toEqual(['kill_background', 'force_text']);
+      });
+  });

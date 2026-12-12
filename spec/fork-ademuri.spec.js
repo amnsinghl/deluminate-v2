@@ -106,3 +106,34 @@ describe('fd4291c: settings defects 1.1.0 never fixed', () => {
       expect(common.changedFromDefault(SITE)).toBe(false);
     });
 });
+
+describe('59070c3: site modifiers without Set.prototype.union/difference', () => {
+  /* Those two methods need Chrome 122+ / Firefox 127+; an older Chromium
+   * engine throws on the first modifier change. Node 25 has them, so remove
+   * them to run the fallback the extension actually ships with. */
+  const union = Set.prototype.union;
+  const difference = Set.prototype.difference;
+
+  beforeEach(() => {
+    delete Set.prototype.union;
+    delete Set.prototype.difference;
+  });
+
+  afterEach(() => {
+    if (union) Set.prototype.union = union;
+    if (difference) Set.prototype.difference = difference;
+  });
+
+  it('adds and removes one modifier twice', async () => {
+    await loadStore({enabled: true, sites: [['', 'smart']]});
+    expect(typeof Set.prototype.union).toBe('undefined');
+
+    await common.addSiteModifier(SITE, 'low_contrast');
+    await common.addSiteModifier(SITE, 'low_contrast');
+    expect([...common.getSiteSettings(SITE).mods]).toEqual(['low_contrast']);
+
+    await common.delSiteModifier(SITE, 'low_contrast');
+    await common.delSiteModifier(SITE, 'low_contrast');
+    expect([...common.getSiteSettings(SITE).mods]).toEqual([]);
+  });
+});

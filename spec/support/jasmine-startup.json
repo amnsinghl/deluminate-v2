@@ -1,7 +1,7 @@
 {
   "spec_dir": "spec",
   "spec_files": [
-    "d2-02-*.spec.js"
+    "startup/d2-02-startup.scenario.js"
   ],
   "helpers": [],
   "stopSpecOnExpectationFailure": false,

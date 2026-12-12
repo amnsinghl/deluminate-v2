@@ -40,48 +40,48 @@ describe("Global settings functions", function() {
   it("disables low contrast by default", function() {
     // 1.1 drops the global low-contrast flag; it is a modifier of the default
     // site settings now.
-    expect(getSiteSettings('').mods.has('low_contrast')).toBe(false);
+    expect(getSiteSettings('').mods.has('low-contrast')).toBe(false);
   });
 
   it("can enable low contrast", function() {
-    addSiteModifier('', 'low_contrast');
-    expect(getSiteSettings('').mods.has('low_contrast')).toBe(true);
+    addSiteModifier('', 'low-contrast');
+    expect(getSiteSettings('').mods.has('low-contrast')).toBe(true);
   });
 
   it("can disable low contrast", function() {
-    addSiteModifier('', 'low_contrast');
-    delSiteModifier('', 'low_contrast');
-    expect(getSiteSettings('').mods.has('low_contrast')).toBe(false);
+    addSiteModifier('', 'low-contrast');
+    delSiteModifier('', 'low-contrast');
+    expect(getSiteSettings('').mods.has('low-contrast')).toBe(false);
   });
 
   it("disables force text inversion by default", function() {
-    expect(getSiteSettings('').mods.has('forceinput')).toBe(false);
+    expect(getSiteSettings('').mods.has('force_text')).toBe(false);
   });
 
   it("can enable force text inversion", function() {
-    addSiteModifier('', 'forceinput');
-    expect(getSiteSettings('').mods.has('forceinput')).toBe(true);
+    addSiteModifier('', 'force_text');
+    expect(getSiteSettings('').mods.has('force_text')).toBe(true);
   });
 
   it("can disable force text inversion", function() {
-    addSiteModifier('', 'forceinput');
-    delSiteModifier('', 'forceinput');
-    expect(getSiteSettings('').mods.has('forceinput')).toBe(false);
+    addSiteModifier('', 'force_text');
+    delSiteModifier('', 'force_text');
+    expect(getSiteSettings('').mods.has('force_text')).toBe(false);
   });
 
   it("disables killing backgrounds by default", function() {
-    expect(getSiteSettings('').mods.has('killbg')).toBe(false);
+    expect(getSiteSettings('').mods.has('kill_background')).toBe(false);
   });
 
   it("can enable killing backgrounds", function() {
-    addSiteModifier('', 'killbg');
-    expect(getSiteSettings('').mods.has('killbg')).toBe(true);
+    addSiteModifier('', 'kill_background');
+    expect(getSiteSettings('').mods.has('kill_background')).toBe(true);
   });
 
   it("can disable killing backgrounds", function() {
-    addSiteModifier('', 'killbg');
-    delSiteModifier('', 'killbg');
-    expect(getSiteSettings('').mods.has('killbg')).toBe(false);
+    addSiteModifier('', 'kill_background');
+    delSiteModifier('', 'kill_background');
+    expect(getSiteSettings('').mods.has('kill_background')).toBe(false);
   });
 
   it("uses smart inversion by default", function() {
@@ -101,34 +101,34 @@ describe("Global settings functions", function() {
   });
 
   it("can assemble the default modifiers", function() {
-    delSiteModifier('', 'low_contrast');
-    delSiteModifier('', 'killbg');
-    delSiteModifier('', 'forceinput');
-    addSiteModifier('', 'low_contrast');
-    addSiteModifier('', 'killbg');
-    addSiteModifier('', 'forceinput');
+    delSiteModifier('', 'low-contrast');
+    delSiteModifier('', 'kill_background');
+    delSiteModifier('', 'force_text');
+    addSiteModifier('', 'low-contrast');
+    addSiteModifier('', 'kill_background');
+    addSiteModifier('', 'force_text');
     var mods = getSiteSettings('').mods;
-    expect(mods.has('low_contrast')).toBe(true);
-    expect(mods.has('forceinput')).toBe(true);
-    expect(mods.has('killbg')).toBe(true);
+    expect(mods.has('low-contrast')).toBe(true);
+    expect(mods.has('force_text')).toBe(true);
+    expect(mods.has('kill_background')).toBe(true);
   });
 
   it("can disassemble and save a set of default modifiers", function() {
-    // 1.1 takes the modifier keys, not the old space-delimited string.
-    var newModifiers = ['low_contrast', 'forceinput', 'killbg'];
+    // 1.1 takes a list of modifiers, not the old space-delimited string.
+    var newModifiers = ['low-contrast', 'force_text', 'kill_background'];
     setDefaultModifiers(newModifiers);
     var mods = getSiteSettings('').mods;
-    expect(mods.has('low_contrast')).toBe(true);
-    expect(mods.has('forceinput')).toBe(true);
-    expect(mods.has('killbg')).toBe(true);
+    expect(mods.has('low-contrast')).toBe(true);
+    expect(mods.has('force_text')).toBe(true);
+    expect(mods.has('kill_background')).toBe(true);
 
     // 1.1 rejects an unknown modifier name, so a set is cleared with an empty
     // list instead of a junk string.
     setDefaultModifiers([]);
     mods = getSiteSettings('').mods;
-    expect(mods.has('low_contrast')).toBe(false);
-    expect(mods.has('forceinput')).toBe(false);
-    expect(mods.has('killbg')).toBe(false);
+    expect(mods.has('low-contrast')).toBe(false);
+    expect(mods.has('force_text')).toBe(false);
+    expect(mods.has('kill_background')).toBe(false);
   });
 
   it("has no global settings by default", function() {
@@ -182,26 +182,26 @@ describe("Site manipulation functions", function() {
   });
 
   it("can add site modifiers", function() {
-    var expectedModifiers = ['killbg', 'low_contrast']
-    addSiteModifier("add.example.com", 'killbg');
-    addSiteModifier("add.example.com", 'low_contrast');
+    var expectedModifiers = ['kill_background', 'low-contrast']
+    addSiteModifier("add.example.com", 'kill_background');
+    addSiteModifier("add.example.com", 'low-contrast');
     expect([...getSiteSettings("add.example.com").mods])
       .toEqual(expectedModifiers);
   });
 
   it("can remove site modifiers", function() {
-    var expectedModifiers = ['killbg', 'forceinput']
-    addSiteModifier("remove.example.com", 'killbg');
-    addSiteModifier("remove.example.com", 'low_contrast');
-    addSiteModifier("remove.example.com", 'forceinput');
-    delSiteModifier("remove.example.com", 'low_contrast');
+    var expectedModifiers = ['kill_background', 'force_text']
+    addSiteModifier("remove.example.com", 'kill_background');
+    addSiteModifier("remove.example.com", 'low-contrast');
+    addSiteModifier("remove.example.com", 'force_text');
+    delSiteModifier("remove.example.com", 'low-contrast');
     expect([...getSiteSettings("remove.example.com").mods])
       .toEqual(expectedModifiers);
   });
 
   it("can clear all site modifiers", function(done) {
-    addSiteModifier("clear.example.com", 'killbg');
-    addSiteModifier("clear.example.com", 'low_contrast');
+    addSiteModifier("clear.example.com", 'kill_background');
+    addSiteModifier("clear.example.com", 'low-contrast');
     // 1.1 drops resetSiteModifiers(): a site's modifiers and filter are
     // removed together, by deleting the site's settings.
     delSiteSettings("clear.example.com")
@@ -228,13 +228,13 @@ describe("Site manipulation functions", function() {
   });
 
   xit("reports site settings changed when a modifier is changed", function() {
-    addSiteModifier("example.com", 'killbg');
+    addSiteModifier("example.com", 'kill_background');
     expect(changedFromDefault("example.com")).toBe(true);
   });
 
   xit("reports site settings unchanged after resetting them", function(done) {
     setSiteScheme("example.com", "normal");
-    addSiteModifier("example.com", 'killbg');
+    addSiteModifier("example.com", 'kill_background');
     expect(changedFromDefault("example.com")).toBe(true);
     // resetSiteSchemes() clears storage; syncStore() reloads it.
     resetSiteSchemes().then(() => syncStore()).then(() => {

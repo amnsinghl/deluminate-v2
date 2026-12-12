@@ -66,7 +66,7 @@ describe("Popup options", () => {
     // Pick a filter and a modifier the way a person does.
     document.querySelector('input[name="scheme"][value="normal"]')
       .dispatchEvent(changeEvent());
-    const modifier = document.getElementById('low_contrast');
+    const modifier = document.getElementById('low-contrast');
     modifier.checked = true;
     modifier.dispatchEvent(changeEvent());
 
@@ -80,7 +80,7 @@ describe("Popup options", () => {
           done,
           function() {
             expect(getSiteSettings('').filter).toEqual('normal');
-            expect([...getSiteSettings('').mods]).toEqual(['low_contrast']);
+            expect([...getSiteSettings('').mods]).toEqual(['low-contrast']);
           });
       });
   });

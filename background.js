@@ -228,7 +228,8 @@ function init() {
           const previous = injectedDocuments.get(tabId);
           if (previous) {
             previous.then(ok => {
-              if (!ok) {
+              /* Another ping may have retried while this one waited. */
+              if (!ok && injectedDocuments.get(tabId) === previous) {
                 console.log(`Tab updated, retrying injection ${tab.url}: ${JSON.stringify(changeInfo)}`);
                 injectDocument(tab);
               }

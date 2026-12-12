@@ -23,6 +23,7 @@ let replacedListeners = [];
 let removedListeners = [];
 let counts = {executeScript: 0, insertCSS: 0};
 let cssCalls = [];
+let cssDeferred = null;
 let importCount = 0;
 
 function installChrome(options = {}) {
@@ -31,6 +32,7 @@ function installChrome(options = {}) {
   removedListeners = [];
   counts = {executeScript: 0, insertCSS: 0};
   cssCalls = [];
+  cssDeferred = null;
 
   const chromeFake = {
     runtime: {
@@ -71,6 +73,14 @@ function installChrome(options = {}) {
       },
       insertCSS() {
         counts.insertCSS += 1;
+        if (Boolean(options.deferFirstCSS) && counts.insertCSS === 1) {
+          /* Let the spec hold the first sheet open, so two pings can meet the
+           * same pending attempt. */
+          cssCalls.push('pending');
+          return new Promise((resolve, reject) => {
+            cssDeferred = {resolve, reject};
+          });
+        }
         const fail = Boolean(options.failFirstCSS) && counts.insertCSS === 1;
         cssCalls.push(fail ? 'reject' : 'resolve');
         return fail
@@ -95,6 +105,9 @@ async function startWorker(options) {
   return {
     counts: () => counts,
     cssCalls: () => cssCalls,
+    rejectFirstCSS(error = new Error('insertCSS failed')) {
+      cssDeferred.reject(error);
+    },
     updated(status) {
       const changeInfo = {status};
       if (status !== 'unloaded') changeInfo.url = SITE_URL;
@@ -147,6 +160,26 @@ describe('Background injects once per document', () => {
     /* The first sheet never attached; the retry is the one that did. */
     expect(worker.cssCalls()).toEqual(['reject', 'resolve']);
   });
+
+  it('retries once when two failed pings meet one pending attempt',
+    async () => {
+      const worker = await startWorker({deferFirstCSS: true});
+      worker.updated('loading');
+      await flush();
+      expect(worker.counts()).toEqual({executeScript: 1, insertCSS: 1});
+
+      /* Both pings see the same pending entry and wait for its outcome. */
+      worker.updated('complete');
+      worker.updated('complete');
+      await flush();
+
+      worker.rejectFirstCSS();
+      await flush();
+      await flush();
+      await flush();
+
+      expect(worker.counts()).toEqual({executeScript: 2, insertCSS: 2});
+    });
 
   it('does not retry an injection that succeeded', async () => {
     /* Cannot fail on 980f76b: it already skipped the second event. It guards

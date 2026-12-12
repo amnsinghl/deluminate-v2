@@ -208,46 +208,78 @@ describe("Site manipulation functions", function() {
       .toEqual(expectedModifiers);
   });
 
-  it("can clear all site modifiers", function(done) {
-    addSiteModifier("clear.example.com", 'kill_background');
-    addSiteModifier("clear.example.com", 'low-contrast');
-    // 1.1 drops resetSiteModifiers(): a site's modifiers and filter are
-    // removed together, by deleting the site's settings.
-    delSiteSettings("clear.example.com")
+  /* delSiteSettings() deletes a row by the first field of the stored row, and
+   * a row is keyed by the Site it was saved as: host plus pathname. A site
+   * saved as "clear.example.com" is therefore stored as "clear.example.com/",
+   * and that is the key options.js hands back from store.export(). The callers
+   * pass the stored key, so this spec does too. */
+  it("can clear a site's settings", function(done) {
+    const site = "clear.example.com/";
+    setSiteScheme(site, 'normal');
+    addSiteModifier(site, 'kill_background');
+    addSiteModifier(site, 'low-contrast');
+
+    chrome.storage.local.get('sites')
+      .then(items => {
+        expect(items.sites.map(row => row[0])).toContain(site);
+        return delSiteSettings(site);
+      })
       .then(() => chrome.storage.local.get('sites'))
       .then(items => {
-        expect(items.sites.map(siteRow => siteRow[0]))
-          .not.toContain("clear.example.com");
+        expect(items.sites.map(row => row[0])).not.toContain(site);
+        // The in-memory settings only change on reload, as they do in the
+        // worker and in options.js onForget().
+        return syncStore();
+      })
+      .then(() => {
+        expect(getSiteSettings(site).filter)
+          .toBe(getSiteSettings('').filter);
+        expect([...getSiteSettings(site).mods]).toEqual([]);
         done();
-      }).catch(done.fail);
+      })
+      .catch(done.fail);
   });
 
   /* common.js's changedFromDefault(site) was broken until the ademuri fix
    * fd4291c landed; it now calls settings.site_default() and compares against
-   * the site's settings, falling back to the default for an unseen site. */
+   * the site's settings, falling back to the default for an unseen site. Each
+   * spec starts from an empty store, so it proves its own change is what makes
+   * the site differ. */
   it("reports site settings unchanged by default", function() {
-    expect(changedFromDefault("example.com")).toBe(false);
+    expect(changedFromDefault("unchanged.example.com")).toBe(false);
   });
 
   it("reports site settings changed when a scheme is changed", function() {
-    setSiteScheme("example.com", "normal");
-    expect(changedFromDefault("example.com")).toBe(true);
+    const site = "scheme-changed.example.com";
+    expect(changedFromDefault(site)).toBe(false);
+    setSiteScheme(site, "normal");
+    expect(getSiteSettings(site).filter).not.toBe(getSiteSettings('').filter);
+    expect(changedFromDefault(site)).toBe(true);
   });
 
   it("reports site settings changed when a modifier is changed", function() {
-    addSiteModifier("example.com", 'kill_background');
-    expect(changedFromDefault("example.com")).toBe(true);
+    const site = "modifier-changed.example.com";
+    expect(changedFromDefault(site)).toBe(false);
+    addSiteModifier(site, 'kill_background');
+    // Only the modifiers differ; the filter is still the default.
+    expect(getSiteSettings(site).filter).toBe(getSiteSettings('').filter);
+    expect([...getSiteSettings(site).mods]).toEqual(['kill_background']);
+    expect(changedFromDefault(site)).toBe(true);
   });
 
   it("reports site settings unchanged after resetting them", function(done) {
-    setSiteScheme("example.com", "normal");
-    addSiteModifier("example.com", 'kill_background');
-    expect(changedFromDefault("example.com")).toBe(true);
-    // resetSiteSchemes() clears storage; syncStore() reloads it.
-    resetSiteSchemes().then(() => syncStore()).then(() => {
-      expect(changedFromDefault("example.com")).toBe(false);
-      done();
-    }).catch(done.fail);
+    const site = "reset-changed.example.com";
+    setSiteScheme(site, "normal");
+    addSiteModifier(site, 'kill_background');
+    expect(changedFromDefault(site)).toBe(true);
+
+    resetSiteSchemes()
+      .then(() => syncStore())
+      .then(() => {
+        expect(changedFromDefault(site)).toBe(false);
+        done();
+      })
+      .catch(done.fail);
   });
 });
 

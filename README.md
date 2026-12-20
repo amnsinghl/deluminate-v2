@@ -23,6 +23,11 @@ growing.
   and pull requests are welcome here. Nothing is published to the original
   listing without the original maintainer's involvement.
 
+- **Website:** <https://amnsinghl.github.io/deluminate-v2/>
+- **Download:** the [latest release](https://github.com/amnsinghl/deluminate-v2/releases/latest)
+  carries `deluminate-v2-edge-2.0.0.zip` for Edge, Chrome and other Chromium
+  browsers, and `deluminate-v2-firefox-2.0.0.zip` for Firefox and Zen.
+
 Licensed BSD-2-Clause, as upstream. Original author: Anjou Stiles.
 
 Deluminate
@@ -101,7 +106,15 @@ Installation
 
 There is no Chrome Web Store listing for this fork. The Deluminate extension
 on the Chrome Web Store is the original author's 1.1.0 build; it does not
-contain the changes in this repository.
+contain the changes in this repository. A Microsoft Edge Add-ons listing is
+prepared and not live yet; the release packages install in developer mode
+until then.
+
+From the release: extract the Chromium zip, open `edge://extensions` or
+`chrome://extensions`, turn on Developer mode, click Load unpacked and pick
+the extracted folder. For Firefox or Zen, open
+`about:debugging#/runtime/this-firefox`, click Load Temporary Add-on and pick
+the Firefox zip.
 
 To run this version from source:
 

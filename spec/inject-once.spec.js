@@ -21,6 +21,8 @@ function flush() {
 let updatedListeners = [];
 let replacedListeners = [];
 let removedListeners = [];
+let historyListeners = [];
+let sentMessages = [];
 let counts = {executeScript: 0, insertCSS: 0};
 let cssCalls = [];
 let cssDeferred = null;
@@ -31,6 +33,8 @@ function installChrome(options = {}) {
   updatedListeners = [];
   replacedListeners = [];
   removedListeners = [];
+  historyListeners = [];
+  sentMessages = [];
   counts = {executeScript: 0, insertCSS: 0};
   cssCalls = [];
   cssDeferred = null;
@@ -53,11 +57,19 @@ function installChrome(options = {}) {
       },
       onChanged: {addListener() {}},
     },
-    windows: {getAll: () => Promise.resolve([])},
+    windows: {
+      getAll: () => Promise.resolve(
+        options.openTabs ? [{id: 1, tabs: options.openTabs}] : []),
+    },
     tabs: {
       onUpdated: {addListener(fn) { updatedListeners.push(fn); }},
       onReplaced: {addListener(fn) { replacedListeners.push(fn); }},
       onRemoved: {addListener(fn) { removedListeners.push(fn); }},
+      query(query, callback) {
+        const tabs = [{id: TAB_ID, active: true, url: options.activeTabUrl || SITE_URL}];
+        if (typeof callback === 'function') callback(tabs);
+        return Promise.resolve(tabs);
+      },
       get(tabId, callback) {
         if (Boolean(options.deferTabsGet)) {
           /* Hold the callback so a tab update can land first. */
@@ -72,12 +84,23 @@ function installChrome(options = {}) {
         }
         callback({id: tabId, url: SITE_URL});
       },
-      sendMessage(tabId, message, options, callback) {
+      sendMessage(tabId, message, sendOptions, callback) {
+        sentMessages.push({tabId, message});
+        if (message && message.pingTab && options.liveScript) {
+          if (typeof callback === 'function') {
+            callback({
+              live: true,
+              documentId: 'test-document',
+              url: options.activeTabUrl || SITE_URL,
+            });
+          }
+          return;
+        }
         /* No content script answers a ping in this document. */
         chromeFake.runtime.lastError = {
           message: 'Could not establish connection. Receiving end does not exist.',
         };
-        callback();
+        if (typeof callback === 'function') callback();
         chromeFake.runtime.lastError = undefined;
       },
     },
@@ -105,6 +128,9 @@ function installChrome(options = {}) {
     },
     action: {setTitle() {}},
     commands: {onCommand: {addListener() {}}},
+    webNavigation: {
+      onHistoryStateUpdated: {addListener(fn) { historyListeners.push(fn); }},
+    },
   };
   return chromeFake;
 }
@@ -117,8 +143,15 @@ async function startWorker(options) {
   expect(updatedListeners.length).toBe(1);
   expect(replacedListeners.length).toBe(1);
   expect(removedListeners.length).toBe(1);
+  expect(historyListeners.length).toBe(1);
   return {
     counts: () => counts,
+    sentMessages: () => sentMessages,
+    historyUpdated(url, frameId = 0) {
+      for (const listener of historyListeners) {
+        listener({tabId: TAB_ID, frameId, url});
+      }
+    },
     cssCalls: () => cssCalls,
     rejectFirstCSS(error = new Error('insertCSS failed')) {
       cssDeferred.reject(error);
@@ -149,6 +182,45 @@ describe('Background injects once per document', () => {
       configurable: true,
     });
   });
+
+  it('does not inject into a document whose controller answers the startup ping',
+    async () => {
+      const worker = await startWorker({
+        liveScript: true,
+        openTabs: [{id: TAB_ID, url: SITE_URL}],
+      });
+      await flush();
+      expect(worker.counts()).toEqual({executeScript: 0, insertCSS: 0});
+      expect(worker.sentMessages().some(m => m.message.pingTab)).toBe(true);
+    });
+
+  it('injects once into an open tab whose controller does not answer', async () => {
+    const worker = await startWorker({
+      openTabs: [{id: TAB_ID, url: SITE_URL}],
+    });
+    await flush();
+    await flush();
+    expect(worker.counts()).toEqual({executeScript: 1, insertCSS: 1});
+  });
+
+  it('sends the rule for the new URL on a same-document route change',
+    async () => {
+      const worker = await startWorker();
+      worker.historyUpdated('https://example.com/other');
+      await flush();
+
+      const states = worker.sentMessages()
+        .filter(entry => !entry.message.pingTab);
+      expect(states.length).toBe(1);
+      expect(states[0].tabId).toBe(TAB_ID);
+      expect(states[0].message.url).toBe('https://example.com/other');
+      expect(typeof states[0].message.sequence).toBe('number');
+
+      worker.historyUpdated('https://example.com/iframe-route', 3);
+      await flush();
+      expect(worker.sentMessages().filter(e => !e.message.pingTab).length)
+        .toBe(1);
+    });
 
   it('injects once for one navigation, then again for the next document',
     async () => {

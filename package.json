@@ -5,7 +5,7 @@
   "description": "Invert the luminance of a website to make it easier on the eyes.",
   "scripts": {
     "lint": "eslint *.js",
-    "test": "jasmine && jasmine --config=spec/support/jasmine-startup.json"
+    "test": "jasmine && jasmine --config=spec/support/jasmine-startup.json && jasmine --config=spec/support/jasmine-d2-03.json"
   },
   "repository": {
     "type": "git",

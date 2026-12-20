@@ -57,7 +57,7 @@ const chromeFake = {
       if (!workerListener) {
         throw new Error('background listener not registered yet');
       }
-      const sender = {tab: {id: 1, url: SITE_URL}};
+      const sender = {tab: {id: 1, url: SITE_URL}, frameId: 0};
       let answered = false;
       const sendResponse = (response) => {
         if (answered) return;
@@ -92,6 +92,11 @@ const chromeFake = {
       if (typeof callback === 'function') callback();
     },
   },
+  webNavigation: {
+    onHistoryStateUpdated: {
+      addListener() {},
+    },
+  },
   scripting: {
     executeScript: () => Promise.resolve(),
     insertCSS: () => Promise.resolve(),
@@ -108,7 +113,7 @@ describe('D2-02 startup barrier', () => {
       configurable: true,
     });
     const pageDocument = require('jsdom').jsdom(
-      '<html><body><p>page text</p></body></html>');
+      '<html><body><p>page text</p></body></html>', {url: SITE_URL});
     globalThis.window = pageDocument.defaultView;
     globalThis.document = pageDocument;
     globalThis.MutationObserver = class {

@@ -15,9 +15,25 @@ import {
 } from './common.js';
 
 const nullSelector = {get_site: () => null,}
-let selector;
+let selector = nullSelector;
 let key1;
-let key2;
+
+const MODE_NAMES = {
+  'smart': 'Smart invert',
+  'all': 'Invert all',
+  'noimg': 'Keep images',
+  'normal': 'Normal',
+  'dim': 'Dim',
+  'low-contrast': 'Low contrast',
+};
+
+function setHidden(element, hidden) {
+  if (hidden) {
+    element.setAttribute('hidden', '');
+  } else {
+    element.removeAttribute('hidden');
+  }
+}
 
 function setRadio(name, value) {
   const radios = document.querySelectorAll('input[name="' + name + '"]');
@@ -31,20 +47,45 @@ function setRadio(name, value) {
 }
 
 function update() {
-  document.body.className = getEnabled() ? '' : 'disabled';
+  const enabled = getEnabled();
+  document.body.className = enabled ? '' : 'disabled';
 
-  if (getEnabled()) {
-    $('toggle').innerHTML = 'Deluminate is Enabled ' +
-                            '<span class="kb">(' + key1 + ')</span>';
-    $('subcontrols').style.display = 'block';
+  const toggle = $('toggle');
+  if (enabled) {
+    toggle.classList.remove('off');
   } else {
-    $('toggle').innerHTML = 'Deluminate is Disabled ' +
-                            '<span class="kb">(' + key1 + ')</span>';
-    $('subcontrols').style.display = 'none';
+    toggle.classList.add('off');
   }
+  toggle.setAttribute('aria-checked', String(enabled));
+  toggle.innerHTML = 'Deluminate is ' + (enabled ? 'Enabled' : 'Disabled') +
+      ' <span class="kb">(' + key1 + ')</span>' +
+      '<span class="track"><span class="thumb"></span></span>';
 
   const currentSettings = getSiteSettings(selector.get_site());
-  setRadio('scheme', currentSettings.filter);
+  const filter = currentSettings.filter;
+  const baseFilter = filter.replace(/\d+$/, '');
+  setRadio('scheme', filter);
+  for (const radio of document.querySelectorAll('input[name="scheme"]')) {
+    const mode = radio.parentElement;
+    if (mode && mode.classList.contains('mode')) {
+      if (radio.checked) {
+        mode.classList.add('selected');
+      } else {
+        mode.classList.remove('selected');
+      }
+    }
+  }
+  const isDim = filter.includes('dim');
+  setHidden($('dim-control'), !isDim);
+  if (isDim) {
+    const level = filter.replace(/.*(\d+)$/, '$1');
+    $('dim_amount').value = level;
+    $('dim_output').textContent = level;
+  }
+  $('status-text').textContent = enabled
+    ? (MODE_NAMES[baseFilter] || 'Deluminate') + ' applied'
+    : 'Deluminate is off';
+
   const optChecks = document.querySelectorAll('#inversion-options input');
   for (const input of optChecks) {
     input.checked = currentSettings.mods.has(input.id);
@@ -84,6 +125,7 @@ async function onOptionToggle(evt) {
 async function onDimLevel(evt) {
   const dimLevel = "dim" + evt.target.value;
   $('dim_radio').value = dimLevel;
+  $('dim_output').textContent = evt.target.value;
   await setSiteScheme(selector.get_site(), dimLevel);
   update();
 }
@@ -133,40 +175,40 @@ async function init() {
   $('toggle').addEventListener('click', onToggle, false);
   $('make_default').addEventListener('click', onMakeDefault, false);
   $('settings').addEventListener('click', onSettings, false);
-  const settingsIcon = document.createElement('img');
-  settingsIcon.src = chrome.runtime.getURL('settings.svg');
-  $('settings').appendChild(settingsIcon)
   key1 = 'Shift+F11';
-  key2 = 'Shift+F12';
 
   await syncStore();
 
   const window = await chrome.windows.getLastFocused({'populate': true});
   for (const tab of window.tabs) {
     if (!tab.active) continue;
+    const schemeTitle = $('scheme_title');
     if (isDisallowedUrl(tab.url)) {
-      $('scheme_title').innerText = 'Default color scheme:';
-      $('make_default').style.display = 'none';
+      schemeTitle.textContent = 'Default color scheme';
+      setHidden($('make_default'), true);
       selector = nullSelector;
     } else if (isFileUrl(tab.url)) {
       const isAllowed = await chrome.extension.isAllowedFileSchemeAccess();
       if (isAllowed) {
-        $('scheme_title').innerText = 'File color scheme:';
+        schemeTitle.textContent = 'File color scheme';
+        const chip = document.createElement('span');
+        chip.className = 'file-path';
+        chip.textContent = tab.url;
+        $('selector').appendChild(chip);
       } else {
-        $('scheme_title').innerText = '';
+        schemeTitle.textContent = '';
         $('extension-settings').href = `chrome://extensions/?id=${chrome.runtime.id}`;
         $('local-files-error').removeAttribute('hidden');
         $('settings-form').setAttribute('inert', '');
       }
+      setHidden($('make_default'), false);
       selector = {get_site: () => tab.url};
     } else {
-      $('scheme_title').innerHTML = 'Color scheme for ' +
-          '<div id="selector"></div>' +
-          '<div class="kb">(Toggle: ' + key2 + ')</div>';
+      schemeTitle.textContent = 'This page';
       selector = new UrlSelector(tab.url);
       selector.render_to($('selector'));
       selector.select_site(getMatchingSite(tab.url));
-      $('make_default').style.display = 'block';
+      setHidden($('make_default'), false);
     }
     break;
   }

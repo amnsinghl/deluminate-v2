@@ -1,20 +1,30 @@
 .url_selector {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
+  align-items: center;
+  gap: 4px;
   cursor: default;
   user-select: none;
   text-wrap: nowrap;
-  max-height: 100px;
+  max-height: 88px;
   overflow-y: auto;
 }
 .url_selector span {
-  background-color: #222;
-  border: 2px solid #222;
-  border-radius: 5px;
-  font-family: sans-serif;
-  font-weight: bold;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 500;
+  color: #B4B1C6;
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  padding: 3px 6px;
   overflow-x: hidden;
+  cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+.url_selector span:hover {
+  color: #F4F3FA;
+  background-color: rgba(255, 255, 255, .06);
 }
 .url_selector span.host:not(#domain):after {
   content: '.';
@@ -22,33 +32,28 @@
 .url_selector span.path:before {
   content: '/';
 }
+/* The selected range runs from .start through .end. Every rule below has the
+   same specificity, so source order decides which span gets the highlighted
+   look. */
 .url_selector span.start {
-  background-color: #337;
-  border: 2px solid #337;
-  border-right: none;
-  border-radius: 5px 0 0 5px;
+  color: #F6F2FF;
+  background-color: rgba(178, 162, 255, .16);
+  border-color: rgba(178, 162, 255, .42);
 }
-.url_selector span.start ~ * {
-  background-color: #337;
-  border: 2px solid #337;
-  border-right: none;
-  border-left: none;
-  border-radius: 0;
-}
-.url_selector span.end {
-  background-color: #337;
-  border: 2px solid #337;
-  border-left: none;
-  border-radius: 0 5px 5px 0;
-}
-.url_selector span.start.end {
-  border: 2px solid #337;
-  border-radius: 5px;
+.url_selector span.start ~ span {
+  color: #F6F2FF;
+  background-color: rgba(178, 162, 255, .16);
+  border-color: rgba(178, 162, 255, .42);
 }
 .url_selector span.end ~ span {
-  background-color: #222;
-  border: 2px solid #222;
-  border-radius: 5px;
+  color: #B4B1C6;
+  background-color: transparent;
+  border-color: transparent;
+}
+.url_selector span.start.end {
+  color: #F6F2FF;
+  background-color: rgba(178, 162, 255, .16);
+  border-color: rgba(178, 162, 255, .42);
 }
 
 /* vim: set et ts=2 sts=2 sw=2 :*/

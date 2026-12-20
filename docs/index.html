@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deluminate v2 — invert page luminance, keep photos natural</title>
+<meta name="description" content="Deluminate v2 inverts the luminance of bright websites so they are easier on the eyes, while photos stay natural. Six modes, per-site rules, and shortcuts.">
+<link rel="icon" type="image/png" href="assets/logo-300.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Deluminate v2">
+<meta property="og:description" content="Dark mode for bright websites that keeps photos natural. Six modes, per-site rules, shortcuts.">
+<meta property="og:image" content="https://amnsinghl.github.io/deluminate-v2/assets/screenshot-1280x800.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="#top" aria-label="Deluminate v2 home">
+      <img src="assets/logo-300.png" alt="" width="32" height="32">
+      <span>Deluminate <em>v2</em></span>
+    </a>
+    <nav class="links" aria-label="Page">
+      <a href="#features">Features</a>
+      <a href="#install">Install</a>
+      <a href="#privacy">Privacy</a>
+      <a class="gh" href="https://github.com/amnsinghl/deluminate-v2">GitHub</a>
+      <a class="btn small" href="https://github.com/amnsinghl/deluminate-v2/releases/latest">Download</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <span class="eyebrow">Free · open source · BSD-2-Clause</span>
+        <h1>Read bright sites <span class="grad">comfortably.</span></h1>
+        <p class="lede">Deluminate inverts page luminance so white pages become dark, while photos keep looking natural. Six modes, per-site rules, and keyboard shortcuts for switching on the fly.</p>
+        <div class="cta">
+          <a class="btn primary" href="https://github.com/amnsinghl/deluminate-v2/releases/latest">Download v2.0.0</a>
+          <a class="btn" href="https://github.com/amnsinghl/deluminate-v2">View source</a>
+        </div>
+        <p class="fine">Works in Edge, Chrome, Dia and other Chromium browsers, and in Firefox and Zen as an unsigned build. The Edge Add-ons listing is not live yet; the download above installs in any Chromium browser in a minute.</p>
+      </div>
+      <div class="hero-art">
+        <img class="popup" src="assets/popup.png" width="380" height="480" alt="Deluminate v2 popup showing the Smart invert mode selected">
+      </div>
+    </div>
+  </section>
+
+  <section id="features" class="section">
+    <div class="wrap">
+      <h2>What it does</h2>
+      <p class="sub">The same controls the original Deluminate had, with a rebuilt popup and per-page settings that survive navigation.</p>
+      <div class="cards">
+        <article class="card">
+          <h3>Six modes</h3>
+          <p>Smart invert keeps photos and videos natural. Invert all flips everything. Keep images leaves every image untouched. Or choose Normal, Dim in five steps, or Low contrast.</p>
+        </article>
+        <article class="card">
+          <h3>Per-site and per-path rules</h3>
+          <p>The popup shows the current address as clickable parts. Pick a whole site or just a path, and copy the look you want to every site with Set as default.</p>
+        </article>
+        <article class="card">
+          <h3>Fine-tuning</h3>
+          <p>Avoid inverting sites that are already dark, reduce contrast, force white-on-black text inputs, kill page backgrounds, or leave CSS backgrounds inverted.</p>
+        </article>
+        <article class="card">
+          <h3>Shortcuts</h3>
+          <p><kbd>Shift</kbd>+<kbd>F11</kbd> switches Deluminate on or off globally. <kbd>Shift</kbd>+<kbd>F12</kbd> toggles the current site. Both work on ordinary web pages.</p>
+        </article>
+        <article class="card">
+          <h3>Updated popup</h3>
+          <p>The popup is rebuilt for modern browsers: dark glass surfaces, a two-column mode grid, a site scope card, and a clear on/off switch. It follows the page in any light.</p>
+        </article>
+        <article class="card">
+          <h3>No data collected</h3>
+          <p>Settings stay in your browser. No accounts, analytics, or remote servers. The full details are in the <a href="https://github.com/amnsinghl/deluminate-v2/blob/master/PRIVACY.md">privacy policy</a>.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section shot-section">
+    <div class="wrap">
+      <figure class="shot">
+        <img src="assets/screenshot-1280x800.png" width="1280" height="800" loading="lazy" alt="Deluminate v2 store banner with the popup open beside a short description">
+        <figcaption>The rebuilt popup on GitHub, showing per-page scope and all six modes.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="install" class="section">
+    <div class="wrap">
+      <h2>Install</h2>
+      <p class="sub">Grab the package from the <a href="https://github.com/amnsinghl/deluminate-v2/releases/latest">latest release</a>. Builds are unsigned, so browsers ask you to load them in developer mode.</p>
+      <div class="install-grid">
+        <article class="card install-card">
+          <span class="tag">Edge · Chrome · Dia</span>
+          <h3>Chromium browsers</h3>
+          <ol>
+            <li>Download <code>deluminate-v2-edge-2.0.0.zip</code> and extract it to a folder.</li>
+            <li>Open <code>edge://extensions</code> (or <code>chrome://extensions</code>).</li>
+            <li>Turn on <strong>Developer mode</strong>.</li>
+            <li>Click <strong>Load unpacked</strong> and select the extracted folder.</li>
+          </ol>
+          <p class="note">Edge Add-ons listing: not live yet. Once it is approved, this page will link it and installing becomes one click.</p>
+        </article>
+        <article class="card install-card">
+          <span class="tag">Firefox · Zen</span>
+          <h3>Firefox and Zen</h3>
+          <ol>
+            <li>Download <code>deluminate-v2-firefox-2.0.0.zip</code> from the release.</li>
+            <li>Open <code>about:debugging#/runtime/this-firefox</code>.</li>
+            <li>Click <strong>Load Temporary Add-on</strong> and pick the zip or its <code>manifest.json</code>.</li>
+          </ol>
+          <p class="note">Firefox loads unsigned add-ons only for the session; reload it after a restart. A signed store listing is not planned yet.</p>
+        </article>
+      </div>
+
+      <div class="callout">
+        <h3>Building from source</h3>
+        <p>The source is at <a href="https://github.com/amnsinghl/deluminate-v2">github.com/amnsinghl/deluminate-v2</a>. Clone it, run <code>npm install</code> and <code>npm test</code> to run the suite, or <code>make package_edge</code> and <code>make package_firefox</code> to rebuild the release archives.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="privacy" class="section">
+    <div class="wrap narrow">
+      <h2>Privacy</h2>
+      <p>Deluminate v2 does not collect, sell, or send your data. Settings and site rules live in your browser's extension storage. Page content is read only to apply the look you chose. One exception is documented in full: if you turn on the optional animated GIF check in Smart invert, the extension may fetch an image the page already displays to see whether it is animated.</p>
+      <p><a href="https://github.com/amnsinghl/deluminate-v2/blob/master/PRIVACY.md">Read the privacy policy</a></p>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-inner">
+    <div>
+      <p><strong>Deluminate v2</strong> is an independent fork of Deluminate by Anjou Stiles, licensed BSD-2-Clause. It is not affiliated with the original Chrome Web Store listing.</p>
+    </div>
+    <nav aria-label="Links">
+      <a href="https://github.com/amnsinghl/deluminate-v2">GitHub</a>
+      <a href="https://github.com/amnsinghl/deluminate-v2/issues">Report an issue</a>
+      <a href="https://github.com/amnsinghl/deluminate-v2/releases">Releases</a>
+      <a href="https://github.com/amnsinghl/deluminate-v2/blob/master/PRIVACY.md">Privacy</a>
+    </nav>
+  </div>
+</footer>
+
+</body>
+</html>

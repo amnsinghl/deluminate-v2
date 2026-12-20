@@ -9,10 +9,74 @@ let newImageHandler;
 let rootWatcher;
 let lastAppliedGeneration = -1;
 let lastAppliedRevision = -1;
+let lastAppliedSequence = -1;
 let themeWatcher;
 let themeCheckPending = false;
 const rootAttribute = "hc";
 const looksDarkAttribute = "looks-dark";
+const documentId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+
+function currentPageUrl() {
+  return window.location.href;
+}
+
+function stateAcknowledgement(applied, request) {
+  return {
+    applied,
+    documentId,
+    url: currentPageUrl(),
+    requestedUrl: typeof request?.url === 'string' ? request.url : null,
+    generation: lastAppliedGeneration,
+    revision: lastAppliedRevision,
+    sequence: lastAppliedSequence,
+  };
+}
+
+function isStaleState(request) {
+  // Only the top frame owns the document route the worker resolves rules for.
+  // Frames apply the state the worker built for the tab's URL.
+  if (window === window.top
+      && typeof request.url === 'string'
+      && request.url !== currentPageUrl()) {
+    return true;
+  }
+  const generation = typeof request.generation === 'number' ? request.generation : null;
+  const revision = typeof request.revision === 'number' ? request.revision : null;
+  const sequence = typeof request.sequence === 'number' ? request.sequence : null;
+  // The worker's revision and sequence counters restart when the worker
+  // restarts, so order by generation first, then settings revision, then the
+  // order the worker built states from that snapshot (for route changes).
+  if (generation !== null) {
+    if (generation < lastAppliedGeneration) return true;
+    if (generation === lastAppliedGeneration) {
+      if (revision !== null && revision < lastAppliedRevision) return true;
+      if (revision !== null && revision === lastAppliedRevision
+          && sequence !== null && sequence < lastAppliedSequence) return true;
+      if (revision === null
+          && sequence !== null && sequence < lastAppliedSequence) return true;
+    }
+    return false;
+  }
+  if (revision !== null) {
+    if (revision < lastAppliedRevision) return true;
+    if (revision === lastAppliedRevision
+        && sequence !== null && sequence < lastAppliedSequence) return true;
+    return false;
+  }
+  return sequence !== null && sequence < lastAppliedSequence;
+}
+
+function rememberState(request) {
+  if (typeof request.generation === 'number') {
+    lastAppliedGeneration = request.generation;
+    lastAppliedRevision = typeof request.revision === 'number' ? request.revision : 0;
+  } else if (typeof request.revision === 'number') {
+    lastAppliedRevision = request.revision;
+  }
+  if (typeof request.sequence === 'number') {
+    lastAppliedSequence = request.sequence;
+  }
+}
 
 function onExtensionMessage(request, sender, sendResponse) {
   if (!request) return;  // The background channel closed without an answer.
@@ -21,28 +85,31 @@ function onExtensionMessage(request, sender, sendResponse) {
   }
   if (request.target === 'offscreen') return;
   if (request.pingTab) {
-    if (sendResponse) sendResponse(true);
+    if (sendResponse) {
+      sendResponse({
+        live: true,
+        documentId,
+        url: currentPageUrl(),
+        generation: lastAppliedGeneration,
+        revision: lastAppliedRevision,
+        sequence: lastAppliedSequence,
+      });
+    }
     return;
   }
   if (request['manual_css']) {
     addCSSLink();
     return;
   }
-  if (typeof request.generation === 'number') {
-    // The worker's revision counter restarts when the worker restarts, so
-    // order by worker generation first and revision only within a generation.
-    // Answers can also arrive after a newer one (a delayed init reply next to a
-    // broadcast update). Never let an older settings snapshot win.
-    const revision = typeof request.revision === 'number' ? request.revision : 0;
-    const isNewer = request.generation > lastAppliedGeneration
-      || (request.generation === lastAppliedGeneration
-        && revision >= lastAppliedRevision);
-    if (!isNewer) return;
-    lastAppliedGeneration = request.generation;
-    lastAppliedRevision = revision;
-  } else if (typeof request.revision === 'number') {
-    if (request.revision < lastAppliedRevision) return;
-    lastAppliedRevision = request.revision;
+  const carriesState = typeof request.generation === 'number'
+    || typeof request.revision === 'number'
+    || typeof request.sequence === 'number';
+  if (carriesState) {
+    if (isStaleState(request)) {
+      if (sendResponse) sendResponse(stateAcknowledgement(false, request));
+      return;
+    }
+    rememberState(request);
   }
   if (rootWatcher) {
     rootWatcher.disconnect();
@@ -120,7 +187,7 @@ function onExtensionMessage(request, sender, sendResponse) {
     animGifHandler.disconnect();
   }
   if (sendResponse) {
-    sendResponse();
+    sendResponse(carriesState ? stateAcknowledgement(true, request) : undefined);
   }
 }
 
@@ -198,7 +265,7 @@ function onEvent(evt) {
   }
   if (evt.keyCode == 123 /* F12 */ &&
       evt.shiftKey) {
-    chrome.runtime.sendMessage({'toggle_site': true});
+    chrome.runtime.sendMessage({'toggle_site': true, 'url': currentPageUrl()});
     evt.stopPropagation();
     evt.preventDefault();
     return false;
@@ -515,6 +582,15 @@ function checksPreferredScheme() {
   return false;
 }
 
+function requestPageState() {
+  if (checkDisconnected()) return;
+  chrome.runtime.sendMessage(
+    {'init': true, 'url': currentPageUrl()},
+    {},
+    onExtensionMessage,
+  );
+}
+
 function init() {
   if (window == window.top) {
     scheme_prefix = '';
@@ -527,12 +603,12 @@ function init() {
   backdrop.id = scheme_prefix + "deluminate_backdrop";
 
   chrome.runtime.onMessage.addListener(onExtensionMessage);
-  chrome.runtime.sendMessage(
-    {'init': true, 'url': window.document.baseURI},
-    {},
-    onExtensionMessage,
-  );
   document.addEventListener('keydown', onEvent, false);
+  // Same-document navigation and back-forward cache restores keep this
+  // controller but change the route or resume the page. Ask for the current
+  // state instead of waiting for a new document's init.
+  window.addEventListener('pageshow', requestPageState, false);
+  window.addEventListener('popstate', requestPageState, false);
 
   animGifHandler = new MutationObserver(function(mutations) {
     if (checkDisconnected()) return;
@@ -564,6 +640,7 @@ function init() {
   // No backdrop or other extension paint here: the first paint must wait for
   // a validated settings answer. setupFullscreenWorkaround() runs when an
   // enabled mode is actually applied.
+  requestPageState();
 }
 
 function unloadAll() {
@@ -574,6 +651,8 @@ function unloadAll() {
     }
   }
   document.removeEventListener('keydown', onEvent, false);
+  window.removeEventListener('pageshow', requestPageState, false);
+  window.removeEventListener('popstate', requestPageState, false);
   /* The context is gone, so this page's guard must not block the injection
    * that replaces it; a reload is the only other way back. */
   window.deluminateInjected = false;

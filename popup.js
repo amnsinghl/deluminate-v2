@@ -17,6 +17,7 @@ import {
 const nullSelector = {get_site: () => null,}
 let selector = nullSelector;
 let key1;
+let activeTab = null;
 
 const MODE_NAMES = {
   'smart': 'Smart invert',
@@ -182,6 +183,7 @@ async function init() {
   const window = await chrome.windows.getLastFocused({'populate': true});
   for (const tab of window.tabs) {
     if (!tab.active) continue;
+    activeTab = tab;
     const schemeTitle = $('scheme_title');
     if (isDisallowedUrl(tab.url)) {
       schemeTitle.textContent = 'Default color scheme';
@@ -233,7 +235,7 @@ function onEvent(evt) {
   }
   if (evt.keyCode == 123 /* F12 */ &&
       evt.shiftKey) {
-    chrome.runtime.sendMessage({'toggle_site': true});
+    chrome.runtime.sendMessage({'toggle_site': true, 'url': activeTab?.url});
     evt.stopPropagation();
     evt.preventDefault();
     update();

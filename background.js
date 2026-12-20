@@ -20,10 +20,30 @@ async function injectContentScripts() {
   const windows = await chrome.windows.getAll({'populate': true});
   for (const window of windows) {
     for (const tab of window.tabs) {
-      injectTasks.push(injectTab(tab));
+      injectTasks.push(injectTabIfMissing(tab));
     }
   }
   return Promise.allSettled(injectTasks);
+}
+
+function tabHasLiveScript(tabId) {
+  return new Promise((resolve) => {
+    chrome.tabs.sendMessage(tabId, {pingTab: true}, {}, (response) => {
+      resolve(!chrome.runtime.lastError && Boolean(response));
+    });
+  });
+}
+
+async function injectTabIfMissing(tab) {
+  if (tab.url.indexOf('chrome') == 0 || tab.url.indexOf('about') == 0) {
+    return true;
+  }
+  /* A live controller already owns this document. Injecting again would add a
+   * second stylesheet and rely on the content script's own guard. */
+  if (await tabHasLiveScript(tab.id)) {
+    return true;
+  }
+  return injectTab(tab);
 }
 
 async function injectTab(tab) {
@@ -91,7 +111,11 @@ async function injectTabCSS(tab) {
 
 // The state a page should paint, built only from a loaded settings snapshot.
 // The worker generation and revision tie the answer to that snapshot so the
-// page can ignore an answer that arrives after a newer one.
+// page can ignore an answer that arrives after a newer one. Sequence orders
+// states built from the same snapshot (for example two routes of a page) and
+// the url identifies the document route the state was built for.
+let pageStateSequence = 0;
+
 function pageState(url) {
   const siteSettings = getSiteSettings(url);
   return {
@@ -101,7 +125,27 @@ function pageState(url) {
     'settings': getGlobalSettings(),
     'generation': getWorkerGeneration(),
     'revision': getStoreRevision(),
+    'sequence': ++pageStateSequence,
+    'url': url,
   };
+}
+
+function sendStateToTab(tabId, url, failureDetails) {
+  chrome.tabs.sendMessage(tabId, pageState(url), {}, () => {
+    if (chrome.runtime.lastError) {
+      console.log(`Failed to communicate with tab ${failureDetails}: ${JSON.stringify(chrome.runtime.lastError)}`);
+    }
+  });
+}
+
+/* Re-apply the rule for a same-document route change. The tab's controller is
+ * still alive, so this sends only a fresh state; it never reinjects. */
+async function refreshTabForUrl(tabId, url) {
+  if (isDisallowedUrl(url)) {
+    return;
+  }
+  await whenStoreReady();
+  sendStateToTab(tabId, url, JSON.stringify({tabId, url}));
 }
 
 async function updateTabs() {
@@ -156,6 +200,37 @@ async function toggleSite(url) {
   updateTabs();
 }
 
+/* The popup has no sender tab, so resolve its site toggle against the active
+ * tab instead of a placeholder site. */
+function activeTabUrl() {
+  return new Promise((resolve) => {
+    chrome.tabs.query({active: true, lastFocusedWindow: true}, (tabs) => {
+      if (chrome.runtime.lastError || !tabs || tabs.length === 0) {
+        resolve(null);
+        return;
+      }
+      resolve(tabs[0].url ?? null);
+    });
+  });
+}
+
+async function toggleSiteFromMessage(request, sender) {
+  let url;
+  if (sender.tab && sender.frameId > 0) {
+    // A frame toggles the site of the tab's top-level document.
+    url = sender.tab.url;
+  } else {
+    // The content script reports its current route, which can differ from a
+    // tab URL captured before a same-document navigation. The popup has no
+    // sender tab and may omit the URL, so fall back to the active tab.
+    url = request.url || sender.tab?.url || await activeTabUrl();
+  }
+  if (!url || isDisallowedUrl(url)) {
+    return;
+  }
+  toggleSite(url);
+}
+
 function messageDispatcher(request, sender, sendResponse) {
   if (request.target === 'offscreen') return;
   if (request['update_tabs']) {
@@ -166,7 +241,7 @@ function messageDispatcher(request, sender, sendResponse) {
     toggleEnabled();
   }
   if (request['toggle_site']) {
-    toggleSite(sender.tab ? sender.tab.url : 'www.example.com');
+    toggleSiteFromMessage(request, sender);
   }
   if (request['log']) {
     console.log("Log:", tabSummary(sender.tab), request.log);
@@ -176,7 +251,9 @@ function messageDispatcher(request, sender, sendResponse) {
     return true;
   }
   if (request['init']) {
-    const url = sender.tab ? sender.tab.url : request['url'];
+    const url = sender.tab && sender.frameId > 0
+      ? sender.tab.url
+      : request['url'] || sender.tab?.url;
     if (!isStoreReady()) {
       // A page wakes or reaches the worker on navigation. Answer only after
       // one validated snapshot has loaded; answering now would send the
@@ -245,6 +322,15 @@ function init() {
   chrome.tabs.onRemoved.addListener((tabId) => {
     injectedDocuments.delete(tabId);
   });
+  /* A single-page app changes route without a new document or a tab update.
+   * Re-send the rule for the new URL to the live controller. */
+  chrome.webNavigation?.onHistoryStateUpdated?.addListener((details) => {
+    if (details.frameId !== 0) {
+      return;
+    }
+    console.log(`History state updated for tab ${details.tabId}: ${details.url}`);
+    refreshTabForUrl(details.tabId, details.url);
+  });
   /* Ensure tab CSS is re-inserted into replaced tabs. */
   chrome.tabs.onReplaced.addListener(function (addedTabId, removedTabId) {
     /* Both ids describe documents that are gone; the added tab gets a fresh
@@ -283,9 +369,12 @@ function init() {
         toggleEnabled();
         break;
       case 'command_toggle_site':
-        chrome.tabs.query({active: true, currentWindow: true}, function(tabs) {
-          console.log('site toggled: ' + tabs[0].url);
-          toggleSite(tabs[0].url);
+        activeTabUrl().then((url) => {
+          if (!url) {
+            return;
+          }
+          console.log('site toggled: ' + url);
+          toggleSite(url);
         });
         break;
     }

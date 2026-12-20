@@ -1,4 +1,4 @@
-.PHONY: clean package test
+.PHONY: clean package package_edge test
 
 SHELL := /bin/bash
 
@@ -56,6 +56,17 @@ web-ext-artifacts/deluminate$(PKG_SUFFIX)-$(VERSION).zip: $(MANIFEST) | $(FIREFO
 
 deluminate.zip: $(MANIFEST)
 	zip "$@" $(MANIFEST)
+
+# Microsoft Edge Add-ons package: the Chromium build with the Firefox-only
+# browser_specific_settings key removed.
+package_edge: | $(BUILD_DIR)
+	rm -rf "$(BUILD_DIR)/edge"
+	mkdir -p "$(BUILD_DIR)/edge"
+	cp $(MANIFEST) "$(BUILD_DIR)/edge/"
+	jq 'del(.browser_specific_settings)' "$(BUILD_DIR)/edge/manifest.json" > "$(BUILD_DIR)/edge/manifest.json.tmp"
+	mv "$(BUILD_DIR)/edge/manifest.json.tmp" "$(BUILD_DIR)/edge/manifest.json"
+	cd "$(BUILD_DIR)/edge" && zip "../deluminate-v2-edge-$(BASE_VERSION).zip" $(MANIFEST)
+	@echo "Wrote $(BUILD_DIR)/deluminate-v2-edge-$(BASE_VERSION).zip"
 
 deluminate%.zip: $(MANIFEST) | $(CHROME_BUILD_DIR)
 	rm -f $(CHROME_BUILD_DIR)/*

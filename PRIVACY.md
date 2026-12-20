@@ -16,6 +16,11 @@ for that page. Site rules and the current tab's address are used only to decide
 which saved look applies. Nothing read from a page is transmitted or stored
 beyond the local settings you set.
 
+In Smart invert, if the optional "Detect animated GIFs" setting is turned on,
+the extension may fetch an image that the page already displays to check
+whether it is animated. That request goes only to the image's own address and
+carries no settings or page content.
+
 ## Permissions
 
 - **Host permission for all sites**: inverts page luminance and applies the

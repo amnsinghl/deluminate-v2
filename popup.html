@@ -1,218 +1,368 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
-<title>Deluminate Pop-up</title>
+<title>Deluminate</title>
 <link rel="stylesheet" type="text/css" href="deluminate.css" />
 <link rel="stylesheet" type="text/css" href="url_selector.css" />
 <style type="text/css">
-html {
-  border-radius: 6px;
-  background-color: #111;
-  color: #EEE;
-  color-scheme: only dark;
-  width: 500px;
-  max-width: 500px;
-}
-body {
-  margin: 0;
-  border-radius: 6px;
-  font-family: Arial, Helvetica, sans-serif;
-  font-size: 10pt;
-}
-body > * {
-  padding: 10px;
-  border-radius: 6px;
-}
-#title {
-  outline: none;
-}
-.kb {
-  font-weight: normal;
-  font-style: italic;
-  font-size: 10pt;
-  line-height: 18pt;
-}
-button {
-  width: 100%;
-  padding: 0.5em 1.5em;
-  position: relative;
-  overflow: hidden;
-}
-button#toggle {
-  display: flex;
-  margin: auto;
-  font-size: 12pt;
-  line-height: 18pt;
-  text-align: center;
-  background-color: #337;
-  font-weight: bold;
-  width: fit-content;
-  border: none;
-  border-radius: 100px;
-  column-gap: 10px;
-}
-.disabled #toggle {
-  background-color: #222;
-}
-label {
-  white-space: nowrap;
-  display: block;
-}
-form {
-  border: none;
-  margin: 0;
-  margin-bottom: 1em;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-evenly;
-  row-gap: 5px;
-  width: 100%;
-  box-sizing: border-box;
-}
-form[inert] {
-  filter: invert(50%);
-}
-fieldset {
-  flex: 1;
-  border: 1px solid #EEE;
-  min-width: fit-content;
-}
-#scheme_title {
-  text-align: center;
-  padding-top: 1em;
-  padding-bottom: 0.5em;
-}
-#local-files-error {
-  text-align: center;
-  padding-bottom: 0.5em;
-}
-#local-files-error[hidden] {
-  display: none;
-}
-#inversion-options {
-  display: grid;
-  column-gap: 10px;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  flex: 1 0 50%;
-}
-input[type="radio"], input[type="checkbox"] {
-  margin-left: 0;
-}
-a#issues {
-  font-size: 8pt;
-  text-align: center;
-  display: block;
-  margin-top: 0.5em;
-  margin-bottom: -1.0em;
-}
-input[type='range'] {
-  appearance: none;
-  border-radius: 4pt;
-  box-shadow: inset 0 0 4pt #333;
-  background-color: #666;
-  height: 4pt;
-  vertical-align: middle;
-  margin-bottom: 4pt;
-  /* 1.5em is the total margin of the fieldset. 2px for the borders, and 2.25em
-     is about right for the radio button and Dim text */
-  width: calc(100% - 1.5em - 2px - 2.25em);
-}
-.button-collection {
-  display: flex;
-  column-gap: 10px;
-}
-#settings {
-  margin: 10px;
-  padding: 0;
-  background: none;
-  border: none;
-  cursor: pointer;
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: auto;
-}
+  :root {
+    color-scheme: dark;
+    --font: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", Roboto, system-ui, sans-serif;
+    --text: #F4F3FA;
+    --muted: #A4A1B8;
+    --soft: #B4B1C6;
+    --faint: #727088;
+    --border: rgba(255, 255, 255, .09);
+    --border-strong: rgba(255, 255, 255, .16);
+    --surface: rgba(255, 255, 255, .045);
+    --surface-2: rgba(255, 255, 255, .075);
+    --violet: #B2A2FF;
+    --violet-soft: rgba(178, 162, 255, .16);
+    --violet-line: rgba(178, 162, 255, .45);
+    --warm: #F4B87C;
+    --on: #7CE6A4;
+  }
+  * { box-sizing: border-box; }
+  html {
+    width: 380px;
+    max-height: 600px;
+    background: #101117;
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 13px;
+    line-height: 1.35;
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    margin: 0;
+    max-height: 600px;
+    overflow-y: auto;
+    color: var(--text);
+    background:
+      radial-gradient(130% 75% at 88% -12%, rgba(133, 108, 255, .34) 0%, transparent 55%),
+      radial-gradient(100% 60% at -8% -4%, rgba(244, 180, 118, .18) 0%, transparent 52%),
+      #101117;
+  }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  button:disabled { cursor: default; }
+  button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
+  .top {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 16px 12px;
+  }
+  .brand { display: flex; align-items: center; gap: 9px; }
+  .logo {
+    width: 28px; height: 28px; border-radius: 50%;
+    display: grid; place-items: center; color: #1A132B;
+    background: linear-gradient(140deg, #FFE0B2 0%, #F4B87C 38%, #B2A2FF 100%);
+    box-shadow: 0 0 22px rgba(178, 162, 255, .42), inset 0 1px 0 rgba(255, 255, 255, .65);
+  }
+  .logo svg { width: 16px; height: 16px; }
+  .brand-name { font-weight: 650; font-size: 14.5px; letter-spacing: -0.015em; }
+  .brand-sub { font-size: 10.5px; color: var(--muted); padding-left: 2px; }
+  .top-actions { display: flex; align-items: center; gap: 7px; }
+
+  /* The power switch is the #toggle button. Its status text stays in the
+     DOM first so the popup test can read it, and visually only the track
+     shows. */
+  #toggle {
+    display: inline-flex; align-items: center;
+    font-size: 0; line-height: 0; position: relative;
+  }
+  #toggle .kb { display: none; }
+  #toggle .track {
+    width: 40px; height: 23px; border-radius: 999px;
+    background: rgba(255, 255, 255, .09);
+    border: 1px solid rgba(255, 255, 255, .13);
+    position: relative; transition: background .18s ease, border-color .18s ease;
+  }
+  #toggle .track::after {
+    content: ""; position: absolute; top: 2px; left: 2px;
+    width: 17px; height: 17px; border-radius: 50%;
+    background: #AEACC2; transition: transform .18s ease, background .18s ease;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .4);
+  }
+  #toggle:not(.off) .track {
+    background: linear-gradient(120deg, #9A88FF, #C9BCFF);
+    border-color: transparent;
+  }
+  #toggle:not(.off) .track::after { transform: translateX(17px); background: #fff; }
+
+  .icon-btn {
+    width: 31px; height: 31px; border-radius: 10px;
+    display: grid; place-items: center; color: var(--soft);
+    border: 1px solid transparent;
+  }
+  .icon-btn:hover { background: var(--surface); border-color: var(--border); color: var(--text); }
+  .icon-btn svg { width: 17px; height: 17px; }
+
+  .site {
+    margin: 0 14px;
+    padding: 11px 12px;
+    border-radius: 14px;
+    background: linear-gradient(160deg, rgba(255, 255, 255, .075), rgba(255, 255, 255, .025));
+    border: 1px solid var(--border);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07);
+  }
+  .site-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 7px; }
+  .eyebrow {
+    font-size: 9.5px; font-weight: 650; text-transform: uppercase;
+    letter-spacing: .1em; color: var(--muted);
+  }
+  .link {
+    font-size: 11px; font-weight: 550; color: var(--violet);
+    white-space: nowrap; border-radius: 5px;
+  }
+  .link:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 2px; }
+  .link:disabled { color: #8E8BA6; }
+  #selector {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+    min-height: 19px;
+  }
+  .file-path {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 11px; color: #F6F2FF; background: var(--violet-soft);
+    border: 1px solid var(--violet-line); border-radius: 7px;
+    padding: 3px 7px; overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; max-width: 100%;
+  }
+  .status { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 11px; color: var(--muted); }
+  .status-dot {
+    width: 6px; height: 6px; border-radius: 50%; background: var(--on);
+    box-shadow: 0 0 8px rgba(124, 230, 164, .8); flex: none;
+  }
+  body.disabled .status-dot { background: var(--faint); box-shadow: none; }
+  #local-files-error {
+    margin-top: 8px; font-size: 10.5px; color: var(--warm);
+  }
+  #local-files-error a { color: var(--violet); }
+
+  #subcontrols { padding-bottom: 2px; }
+  body.disabled #subcontrols { opacity: .38; pointer-events: none; }
+
+  .section { padding: 12px 16px 0; }
+  .mode-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 7px;
+  }
+  .mode {
+    position: relative;
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 9px;
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    background: var(--surface);
+    text-align: left;
+    cursor: pointer;
+    transition: transform .15s ease, background .15s ease, border-color .15s ease;
+  }
+  .mode:hover { background: var(--surface-2); border-color: var(--border-strong); transform: translateY(-1px); }
+  .mode input {
+    position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0;
+  }
+  .mode-ico {
+    flex: none; width: 24px; height: 24px; border-radius: 8px;
+    display: grid; place-items: center; color: var(--soft);
+    background: rgba(255, 255, 255, .06);
+  }
+  .mode-ico svg { width: 14px; height: 14px; }
+  .mode-text { min-width: 0; display: flex; flex-direction: column; }
+  .mode-name { display: block; font-size: 11px; font-weight: 600; letter-spacing: -0.005em; white-space: nowrap; }
+  .mode-desc { display: block; font-size: 9.5px; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mode.selected {
+    border-color: transparent;
+    background:
+      linear-gradient(rgba(30, 27, 54, .92), rgba(30, 27, 54, .92)) padding-box,
+      linear-gradient(135deg, #B2A2FF, #E9C9A6) border-box;
+    box-shadow: 0 8px 24px rgba(120, 100, 255, .18), inset 0 1px 0 rgba(255, 255, 255, .12);
+  }
+  .mode.selected .mode-ico {
+    color: #1B1533;
+    background: linear-gradient(135deg, #C9BCFF, #EDD4B8);
+  }
+  .mode.selected .mode-name { color: #FBFAFF; }
+  .mode.selected::after {
+    content: ""; position: absolute; top: 6px; right: 6px;
+    width: 7px; height: 7px; border-radius: 50%;
+    background: #E6DEFF; box-shadow: 0 0 0 2px rgba(178, 162, 255, .28), 0 0 9px rgba(230, 222, 255, .95);
+  }
+  .mode input:disabled + .mode-ico { opacity: .6; }
+
+  .dim-control {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin-top: 8px; padding: 0 1px;
+    font-size: 10.5px; color: var(--muted);
+  }
+  .dim-control input[type="range"] {
+    width: 150px; accent-color: var(--violet);
+  }
+  .dim-control output { font-size: 10.5px; font-weight: 600; color: var(--text); min-width: 10px; text-align: right; }
+
+  .opt-list { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+  .opt-pill {
+    position: relative;
+    display: inline-flex; align-items: center;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .opt-pill input {
+    position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0;
+  }
+  .opt-inner {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 9px; border-radius: 999px;
+    font-size: 10.5px; font-weight: 550; color: var(--soft);
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, .025);
+    transition: color .15s ease, border-color .15s ease, background .15s ease;
+  }
+  .opt-pill:hover .opt-inner { border-color: var(--border-strong); color: var(--text); }
+  .pip {
+    width: 6px; height: 6px; border-radius: 50%; flex: none;
+    background: rgba(255, 255, 255, .22);
+  }
+  .opt-pill input:checked + .opt-inner {
+    color: #F8F6FF; border-color: rgba(178, 162, 255, .5);
+    background: rgba(178, 162, 255, .18);
+  }
+  .opt-pill input:checked + .opt-inner .pip {
+    background: #C7B9FF; box-shadow: 0 0 7px rgba(199, 185, 255, .8);
+  }
+  .opt-pill input:focus-visible + .opt-inner { outline: 2px solid var(--violet); outline-offset: 2px; }
+
+  .foot {
+    margin-top: 12px; padding: 10px 16px 12px;
+    border-top: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    font-size: 10px; color: var(--muted);
+  }
+  .keys { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  kbd {
+    font-family: var(--font); font-size: 9.5px; font-weight: 600;
+    color: #DCDAF0; background: rgba(255, 255, 255, .08);
+    border: 1px solid rgba(255, 255, 255, .16); border-bottom-width: 2px;
+    border-radius: 5px; padding: 1px 5px; line-height: 1.35;
+  }
+  .key-sep { margin: 0 2px; color: var(--muted); }
+  #issues {
+    color: var(--soft); text-decoration: none; font-size: 10px; white-space: nowrap;
+  }
+  #issues:hover { color: var(--violet); text-decoration: underline; text-underline-offset: 2px; }
 </style>
 <script type="module" src="popup.js"></script>
 </head>
-<body><div>
+<body>
 
-<button id="toggle"></button>
-<button id="settings"></button>
+<header class="top">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.4" fill="currentColor" opacity=".18"/><path d="M12 2.6a9.4 9.4 0 1 0 9.4 9.4A7.3 7.3 0 0 1 12 2.6Z" fill="currentColor"/></svg>
+    </span>
+    <span class="brand-name">Deluminate</span>
+    <span class="brand-sub">v2</span>
+  </div>
+  <div class="top-actions">
+    <button id="toggle" title="Turn Deluminate on or off" aria-label="Turn Deluminate on or off" role="switch" aria-checked="true">Deluminate is Enabled</button>
+    <button id="settings" class="icon-btn" title="Settings" aria-label="Settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="3.1"/>
+        <path d="M19.1 13.4l1.4 1.1-1.8 3.1-1.7-.6a7.7 7.7 0 0 1-1.7 1l-.3 1.8h-3.6l-.3-1.8a7.7 7.7 0 0 1-1.7-1l-1.7.6-1.8-3.1 1.4-1.1a7.8 7.8 0 0 1 0-2.1L4.2 9.3 6 6.2l1.7.6a7.7 7.7 0 0 1 1.7-1l.3-1.8h3.6l.3 1.8a7.7 7.7 0 0 1 1.7 1l1.7-.6 1.8 3.1-1.4 1.1a7.8 7.8 0 0 1 0 2.1Z"/>
+      </svg>
+    </button>
+  </div>
+</header>
 
 <div id="subcontrols">
-  <div id="scheme_title"></div>
-  <div id="local-files-error" hidden>
-    Cannot access local files unless you enable "Allow access to file URLs"
-    on the <a id="extension-settings" href="#">extension settings page</a>.
-  </div>
-  <form id="settings-form">
-    <fieldset>
-      <legend>Not Inverted</legend>
-      <label>
-        <input type="radio" name="scheme" value="normal">
-        Normal
-      </label>
-      <label>
-        <input id="dim_radio" type="radio" name="scheme" value="dim1">
-        Dim
-        <input type="range" id="dim_amount" min="1" max="5" value="1">
-      </label>
-      <label>
-        <input type="radio" name="scheme" value="low-contrast">
-        Reduce Contrast Only
-      </label>
-    </fieldset>
-    <fieldset>
-      <legend>Invert Luminance</legend>
-      <label>
+  <section class="site">
+    <div class="site-head">
+      <span class="eyebrow" id="scheme_title">This page</span>
+      <button id="make_default" class="link" hidden>Set as default</button>
+    </div>
+    <div id="selector"></div>
+    <div class="status"><span class="status-dot"></span><span id="status-text">Smart invert applied</span></div>
+    <div id="local-files-error" hidden>
+      Cannot access local files unless you enable "Allow access to file URLs"
+      on the <a id="extension-settings" href="#">extension settings page</a>.
+    </div>
+  </section>
+
+  <section class="section">
+    <span class="eyebrow">Mode</span>
+    <div class="mode-grid">
+      <label class="mode">
         <input type="radio" name="scheme" value="smart">
-        Smart Invert Images
+        <span class="mode-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.6l1.8 4.8 4.8 1.8-4.8 1.8L12 16.8l-1.8-4.8L5.4 10.2l4.8-1.8L12 3.6Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M18.7 15.2l.7 1.9 1.9.7-1.9.7-.7 1.9-.7-1.9-1.9-.7 1.9-.7.7-1.9Z" fill="currentColor"/></svg></span>
+        <span class="mode-text"><span class="mode-name">Smart invert</span><span class="mode-desc">Photos natural</span></span>
       </label>
-      <label>
+      <label class="mode">
         <input type="radio" name="scheme" value="all">
-        Invert All Images
+        <span class="mode-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 4.2a7.8 7.8 0 0 1 0 15.6V4.2Z" fill="currentColor"/></svg></span>
+        <span class="mode-text"><span class="mode-name">Invert all</span><span class="mode-desc">Everything inverted</span></span>
       </label>
-      <label>
+      <label class="mode">
         <input type="radio" name="scheme" value="noimg">
-        Keep Images Normal
+        <span class="mode-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="8.6" cy="9.8" r="1.35" fill="currentColor"/><path d="M4.6 16.3l4.3-4.1 3.2 3 2.4-2.2 4.7 4.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <span class="mode-text"><span class="mode-name">Keep images</span><span class="mode-desc">Images unchanged</span></span>
       </label>
-    </fieldset>
-    <fieldset id="inversion-options">
-      <legend>Inversion Options</legend>
-      <label>
-        <input type="checkbox" id="low-contrast">
-        Enable Low Contrast
+      <label class="mode">
+        <input type="radio" name="scheme" value="normal">
+        <span class="mode-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M6.4 17.6L17.6 6.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+        <span class="mode-text"><span class="mode-name">Normal</span><span class="mode-desc">Leave page as-is</span></span>
       </label>
-      <label>
-        <input type="checkbox" id="force_text">
-        Aggressively Invert Text Input
+      <label class="mode">
+        <input id="dim_radio" type="radio" name="scheme" value="dim1">
+        <span class="mode-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 2.8v2.2M12 19v2.2M2.8 12H5M19 12h2.2M5.5 5.5l1.6 1.6M16.9 16.9l1.6 1.6M18.5 5.5l-1.6 1.6M7.1 16.9l-1.6 1.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+        <span class="mode-text"><span class="mode-name">Dim</span><span class="mode-desc">Lower brightness</span></span>
       </label>
-      <label>
-        <input type="checkbox" id="kill_background">
-        Kill Backgrounds
+      <label class="mode">
+        <input type="radio" name="scheme" value="low-contrast">
+        <span class="mode-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 3.8a8.2 8.2 0 0 1 0 16.4V3.8Z" fill="currentColor"/><path d="M7.7 12h8.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+        <span class="mode-text"><span class="mode-name">Low contrast</span><span class="mode-desc">Soften contrast</span></span>
       </label>
-      <label>
-        <input type="checkbox" id="dynamic">
-        Avoid Inverting Dark Sites
-      </label>
-      <label>
-        <input type="checkbox" id="ignorebg">
-        Leave CSS Backgrounds Inverted
-      </label>
-    </fieldset>
+    </div>
+    <div class="dim-control" id="dim-control" hidden>
+      <label for="dim_amount">Dim amount</label>
+      <span>
+        <input type="range" id="dim_amount" min="1" max="5" value="1" aria-label="Dim amount">
+        <output id="dim_output" for="dim_amount">1</output>
+      </span>
+    </div>
+  </section>
+
+  <form id="settings-form">
+    <section class="section">
+      <span class="eyebrow">Fine-tuning</span>
+      <div class="opt-list" id="inversion-options">
+        <label class="opt-pill">
+          <input type="checkbox" id="dynamic">
+          <span class="opt-inner"><span class="pip"></span>Avoid dark sites</span>
+        </label>
+        <label class="opt-pill">
+          <input type="checkbox" id="low-contrast">
+          <span class="opt-inner"><span class="pip"></span>Low contrast</span>
+        </label>
+        <label class="opt-pill">
+          <input type="checkbox" id="force_text">
+          <span class="opt-inner"><span class="pip"></span>Invert text inputs</span>
+        </label>
+        <label class="opt-pill">
+          <input type="checkbox" id="kill_background">
+          <span class="opt-inner"><span class="pip"></span>Kill backgrounds</span>
+        </label>
+        <label class="opt-pill">
+          <input type="checkbox" id="ignorebg">
+          <span class="opt-inner"><span class="pip"></span>Leave CSS backgrounds inverted</span>
+        </label>
+      </div>
+    </section>
   </form>
-
-  <div class="button-collection">
-    <button id="make_default">Set as default scheme</button>
-  </div>
-
 </div>
 
-<a href="https://codeberg.org/abstiles/deluminate/issues" id="issues">
-  Something wrong? Let me know!
-</a>
+<footer class="foot">
+  <span class="keys"><kbd>Shift</kbd><kbd>F11</kbd> Global <span class="key-sep">·</span> <kbd>Shift</kbd><kbd>F12</kbd> This site</span>
+  <a href="https://codeberg.org/abstiles/deluminate/issues" id="issues">Report an issue</a>
+</footer>
 
-</div></body>
+</body>
 </html>

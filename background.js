@@ -187,7 +187,7 @@ async function toggleEnabled() {
 
 async function toggleSite(url) {
   await whenStoreReady();
-  const defaultScheme = getSiteSettings();
+  const defaultScheme = getSiteSettings().filter;
   let scheme = getSiteSettings(url).filter;
   if (scheme != "normal") {
     scheme = "normal";

@@ -19,7 +19,7 @@
   <a href="https://github.com/amnsinghl/deluminate-v2/issues">Report an issue</a>
 </p>
 
-Deluminate v2 inverts the luminance of bright web pages so they are easier on the eyes, while photos and videos keep looking natural. Pick a filter for a whole site or a single path, tune how the page handles images, inputs and backgrounds, and switch it on the fly with the popup or a keyboard shortcut. Settings stay in your browser. It works in Chrome, Edge, Dia and other Chromium browsers, and in Firefox and Zen.
+Deluminate v2 inverts the luminance of bright web pages so they are easier on the eyes, while photos and videos keep looking natural. Pick a filter for a whole site or a single path, tune how the page handles images, inputs and backgrounds, and switch it on the fly with the popup or a keyboard shortcut. Settings stay in your browser. It runs in Chrome, Edge, Dia and other Chromium browsers, and a Firefox and Zen package is included.
 
 <p align="center">
   <img src="docs/assets/screenshot-1280x800.png" width="880" alt="Deluminate v2 popup showing the site scope card and six modes">
@@ -36,19 +36,19 @@ Deluminate v2 inverts the luminance of bright web pages so they are easier on th
 
 ## Why Deluminate v2
 
-Deluminate v2 starts from the last Deluminate release, 1.1.0. Upstream development stopped while the GitHub mirror accumulated 255 open issues and two open pull requests. This fork fixes the most-reported control and lifecycle failures, keeps the existing modes, per-site settings and shortcuts, and ships fresh packages for Chromium browsers and Firefox.
+Deluminate v2 starts from the last Deluminate release, 1.1.0. Upstream development stopped while the GitHub mirror accumulated 255 open issues and two open pull requests. This fork fixes startup, page lifecycle, injection, settings migration, popup and packaging failures, keeps the existing modes, per-site settings and shortcuts, and ships fresh packages for Chromium browsers and Firefox.
 
 | Area | Deluminate 1.1.0 | Deluminate v2 2.0.0 |
 | --- | --- | --- |
 | **Startup and Off** | A page could be answered from default settings before stored settings loaded, so the extension turned itself back on after you disabled it. | Startup waits for one validated settings snapshot, so Off stays off across navigation. (PR #1) |
-| **Navigation and route changes** | Same-document navigation could keep the old page rule, and a late reply could overwrite newer state. | One controller per document re-applies the rule across history changes, `popstate` and `pageshow`, ignores state for another route, and orders replies by generation, revision and sequence. Site toggles resolve the active tab. (PR #2, PR #5) |
-| **Script injection** | A worker restart or a failed ping could inject the content script twice and duplicate listeners, stylesheets and observers. | Startup pings each tab and injects only when no live controller answers; the content script guards against double injection and retries once where needed. (PR #2) |
+| **Navigation and route changes** | Same-document navigation could keep the old page rule, and a late reply could overwrite newer state. | One controller per document re-applies the rule across history changes, `popstate` and `pageshow`, ignores state for another route, and orders replies by generation, revision and sequence. Site toggles resolve the active tab, and toggling a site off Normal restores the default scheme. (PR #2, PR #5, PR #16) |
+| **Script injection** | A worker restart or a failed ping could inject the content script twice and duplicate listeners, stylesheets and observers. | The content script guards against double injection and the ping reply stops needless reinjection (PR #2); startup pings each tab and injects only when no live controller answers (PR #5). |
 | **Settings migration** | A corrupt or non-string v1 settings blob could break migration; stored modifier names differed from the ones the popup writes. | v1 values are validated and safely migrated, JSON parsing survives corrupt data, and modifiers use one canonical set of names. (PR #2) |
 | **Popup** | A 500px fieldset form. | Rebuilt Eclipse panel with a power switch, clickable site scope card, two-column mode grid, Dim slider and fine-tuning pills. (PR #6) |
-| **Packaging and manifest** | Chrome-only manifest shape and no store preparation. | Manifest v3 clean for Chromium and Edge (only `background.service_worker`), a separate Firefox package with `background.scripts`, name `Deluminate v2`, version 2.0.0, and a privacy policy. (PR #7, PR #12) |
-| **Tests** | The test suite was removed with the upstream release pipeline. | `npm test` runs 99 specs plus startup and lifecycle scenarios, and `npm run lint` runs clean. (PR #4, PR #5) |
+| **Packaging and manifest** | The manifest declared both `background.scripts` and `background.service_worker`, which Edge rejects, and there was no Edge package or privacy policy. | The Chromium and Edge manifest declares only `background.service_worker`, the Firefox package uses `background.scripts`, the name and version are `Deluminate v2` 2.0.0, and there is a privacy policy and an Edge package target. (PR #7, PR #12) |
+| **Tests** | The spec files were present but broken under the ES-module package, so `npm test` crashed before running a spec. | `npm test` runs 100 specs plus startup and lifecycle scenarios, and `npm run lint` runs clean. (PR #4, PR #5) |
 
-This is the first v2 release. It covers startup, page lifecycle, popup, packaging and manifest work; the remaining reports are tracked for later releases.
+This is the first v2 release. Settings persistence (D2-04) and the remaining Normal and shortcut cleanup (D2-05) are still open, along with the rest of the fix plan for later releases.
 
 ## Install
 
@@ -67,7 +67,7 @@ Manual install through `chrome://extensions` takes about a minute. The page has 
 
 Chrome does not run extensions on `chrome://` pages or the Chrome Web Store, and it disables unpacked extensions when Developer mode is turned off. After replacing the folder contents for an update, click **Reload** on `chrome://extensions`.
 
-There is no Chrome Web Store listing for this fork, and the Deluminate listing on the Chrome Web Store is the original author's 1.1.0 build. A Microsoft Edge Add-ons listing is prepared and not live yet; until it is approved, install the zip manually as above.
+There is no Chrome Web Store listing for this fork, and the Deluminate listing on the Chrome Web Store is the original author's 1.1.0 build. A Microsoft Edge Add-ons listing is prepared and not submitted or live yet; install the zip manually as above.
 
 ### Firefox and Zen
 
@@ -79,13 +79,13 @@ Firefox loads unsigned add-ons only for the session, so reload the add-on after 
 
 ### From source
 
-Clone the repository and load the repository root (the folder with `manifest.json`) the same way: **Load unpacked** in Chrome or Edge, or **Load Temporary Add-on** in Firefox.
+Clone the repository and load the repository root (the folder with `manifest.json`) with **Load unpacked** in Chrome or Edge. For Firefox or Zen, run `make package_firefox` and load the zip it writes with **Load Temporary Add-on**; the repository root manifest only declares `background.service_worker`, which Firefox does not run.
 
 ```bash
 git clone https://github.com/amnsinghl/deluminate-v2.git
 cd deluminate-v2
 npm install
-npm test        # 99 specs, startup and lifecycle scenarios
+npm test        # 100 specs, startup and lifecycle scenarios
 npm run lint
 ```
 

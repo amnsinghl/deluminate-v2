@@ -50,7 +50,7 @@ web-ext-artifacts/deluminate$(PKG_SUFFIX)-$(VERSION).zip: $(MANIFEST) | $(FIREFO
 	rm -f $(FIREFOX_BUILD_DIR)/*
 	cp $(MANIFEST) $(FIREFOX_BUILD_DIR)/
 	cp $(FIREFOX_BUILD_DIR)/manifest.json $(FIREFOX_BUILD_DIR)/manifest.json.orig
-	jq < '$(FIREFOX_BUILD_DIR)/manifest.json.orig' '.name = "Deluminate$(PKG_SUFFIX)" | .version = "$(VERSION)" | .permissions = .permissions - ["offscreen"]' > $(FIREFOX_BUILD_DIR)/manifest.json
+	jq < '$(FIREFOX_BUILD_DIR)/manifest.json.orig' '.name = "Deluminate$(PKG_SUFFIX)" | .version = "$(VERSION)" | .permissions = .permissions - ["offscreen"] | .background = {"scripts": ["background.js"], "type": "module"}' > $(FIREFOX_BUILD_DIR)/manifest.json
 	rm '$(FIREFOX_BUILD_DIR)/manifest.json.orig'
 	cd '$(FIREFOX_BUILD_DIR)' && npx web-ext build -a '$(MAKEFILE_DIR)/$(@D)' --overwrite-dest
 
@@ -58,12 +58,13 @@ deluminate.zip: $(MANIFEST)
 	zip "$@" $(MANIFEST)
 
 # Microsoft Edge Add-ons package: the Chromium build with the Firefox-only
-# browser_specific_settings key removed.
+# browser_specific_settings key removed and no background.scripts (manifest v3
+# allows either scripts or service_worker, not both).
 package_edge: | $(BUILD_DIR)
 	rm -rf "$(BUILD_DIR)/edge"
 	mkdir -p "$(BUILD_DIR)/edge"
 	cp $(MANIFEST) "$(BUILD_DIR)/edge/"
-	jq 'del(.browser_specific_settings)' "$(BUILD_DIR)/edge/manifest.json" > "$(BUILD_DIR)/edge/manifest.json.tmp"
+	jq 'del(.browser_specific_settings) | del(.background.scripts)' "$(BUILD_DIR)/edge/manifest.json" > "$(BUILD_DIR)/edge/manifest.json.tmp"
 	mv "$(BUILD_DIR)/edge/manifest.json.tmp" "$(BUILD_DIR)/edge/manifest.json"
 	cd "$(BUILD_DIR)/edge" && zip "../deluminate-v2-edge-$(BASE_VERSION).zip" $(MANIFEST)
 	@echo "Wrote $(BUILD_DIR)/deluminate-v2-edge-$(BASE_VERSION).zip"

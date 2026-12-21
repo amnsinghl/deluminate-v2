@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#251E42"/>
+      <stop offset="0.5" stop-color="#141221"/>
+      <stop offset="1" stop-color="#0A0A13"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="0.5" cy="0.4" r="0.52">
+      <stop offset="0" stop-color="#F4B87C" stop-opacity="0.28"/>
+      <stop offset="0.55" stop-color="#B2A2FF" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#B2A2FF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="lightPart" x1="0" y1="0" x2="0.5" y2="1">
+      <stop offset="0" stop-color="#FFE9CB"/>
+      <stop offset="0.5" stop-color="#F5C5A3"/>
+      <stop offset="1" stop-color="#C7B1FF"/>
+    </linearGradient>
+    <linearGradient id="darkPart" x1="0.2" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#493B78"/>
+      <stop offset="1" stop-color="#231B3D"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.42"/>
+      <stop offset="0.55" stop-color="#FFFFFF" stop-opacity="0.07"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.02"/>
+    </linearGradient>
+    <filter id="bulbGlow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="22"/>
+    </filter>
+    <g id="bulb">
+      <circle cx="256" cy="192" r="108"/>
+      <path d="M204 262 C204 286 218 300 226 320 L286 320 C294 300 308 286 308 262 Z"/>
+      <rect x="210" y="330" width="92" height="28" rx="14"/>
+      <rect x="222" y="372" width="68" height="24" rx="12"/>
+      <rect x="238" y="410" width="36" height="20" rx="10"/>
+    </g>
+    <clipPath id="leftHalf"><rect x="0" y="0" width="256" height="512"/></clipPath>
+    <clipPath id="rightHalf"><rect x="256" y="0" width="256" height="512"/></clipPath>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#tile)"/>
+  <rect width="512" height="512" rx="116" fill="url(#halo)"/>
+  <use href="#bulb" fill="#B2A2FF" opacity="0.34" filter="url(#bulbGlow)"/>
+  <g clip-path="url(#leftHalf)">
+    <use href="#bulb" fill="url(#lightPart)"/>
+  </g>
+  <g clip-path="url(#rightHalf)">
+    <use href="#bulb" fill="url(#darkPart)"/>
+  </g>
+  <rect x="2" y="2" width="508" height="508" rx="114" fill="none" stroke="url(#rim)" stroke-width="4"/>
+</svg>

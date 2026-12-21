@@ -17,3 +17,20 @@ describe('Manifest background declaration', () => {
     expect(manifest.background.scripts).toBeUndefined();
   });
 });
+
+describe('Manifest icons', () => {
+  it('maps every declared toolbar and extension icon to a packaged file', () => {
+    const expected = ['16', '32', '48', '128'];
+    for (const map of [manifest.action.default_icon, manifest.icons]) {
+      expect(Object.keys(map).sort((a, b) => a - b)).toEqual(expected);
+      for (const size of expected) {
+        const path = new URL(`../${map[size]}`, import.meta.url);
+        expect(fs.existsSync(path)).toBe(true);
+        const png = fs.readFileSync(path);
+        expect(png.subarray(1, 4).toString()).toBe('PNG');
+        expect(png.readUInt32BE(16)).toBe(Number(size));
+        expect(png.readUInt32BE(20)).toBe(Number(size));
+      }
+    }
+  });
+});

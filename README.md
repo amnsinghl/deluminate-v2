@@ -46,7 +46,7 @@ Deluminate v2 starts from the last Deluminate release, 1.1.0. Upstream developme
 | **Settings migration** | A corrupt or non-string v1 settings blob could break migration; stored modifier names differed from the ones the popup writes. | v1 values are validated and safely migrated, JSON parsing survives corrupt data, and modifiers use one canonical set of names. (PR #2) |
 | **Popup** | A 500px fieldset form. | Rebuilt Eclipse panel with a power switch, clickable site scope card, two-column mode grid, Dim slider and fine-tuning pills. (PR #6) |
 | **Packaging and manifest** | The manifest declared both `background.scripts` and `background.service_worker`, which Edge rejects, and there was no Edge package or privacy policy. | The Chromium and Edge manifest declares only `background.service_worker`, the Firefox package uses `background.scripts`, the name and version are `Deluminate v2` 2.0.0, and there is a privacy policy and an Edge package target. (PR #7, PR #12) |
-| **Tests** | The spec files were present but broken under the ES-module package, so `npm test` crashed before running a spec. | `npm test` runs 100 specs plus startup and lifecycle scenarios, and `npm run lint` runs clean. (PR #4, PR #5) |
+| **Tests** | The spec files were present but broken under the ES-module package, so `npm test` crashed before running a spec. | `npm test` runs 101 specs plus startup and lifecycle scenarios, and `npm run lint` runs clean. (PR #4, PR #5) |
 
 This is the first v2 release. Settings persistence (D2-04) and the remaining Normal and shortcut cleanup (D2-05) are still open, along with the rest of the fix plan for later releases.
 
@@ -85,7 +85,7 @@ Clone the repository and load the repository root (the folder with `manifest.jso
 git clone https://github.com/amnsinghl/deluminate-v2.git
 cd deluminate-v2
 npm install
-npm test        # 100 specs, startup and lifecycle scenarios
+npm test        # 101 specs, startup and lifecycle scenarios
 npm run lint
 ```
 

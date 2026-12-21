@@ -5,6 +5,7 @@ import {
   REINVERT_FILTER,
   computedFilter,
   parseRules,
+  ruleMatches,
 } from './support/deluminate_css.js';
 
 const require = createRequire(import.meta.url);
@@ -59,6 +60,27 @@ describe('CSS Selector Logic', () => {
     expect(reInvertRules.length).toBeGreaterThan(0);
     // a5beb8c rewrote ten `:-webkit-any()` occurrences (two rules hold a pair).
     expect(CSS.match(/:is\(/g).length).toBeGreaterThanOrEqual(10);
+  });
+
+  it('marks media filters !important so inline styles cannot cancel them', () => {
+    // Flipkart sets style="filter:none" on every product image. Without
+    // !important its inline style beats the re-invert filter and photos stay
+    // inverted. Every filter that applies to a media element or its nested
+    // copy must carry !important so the cascade behaves the same way.
+    for (const id of ['jpg-img', 'webp-img', 'jpg-bg']) {
+      const matched = RULES.filter(
+        rule => rule.declarations.some(d => d.property === 'filter')
+          && ruleMatches(byId(id), rule.selector),
+      );
+      expect(matched.length).toBeGreaterThan(0);
+      for (const rule of matched) {
+        for (const declaration of rule.declarations) {
+          if (declaration.property === 'filter') {
+            expect(declaration.important).toBe(true);
+          }
+        }
+      }
+    }
   });
 
   it('should match JPG images for reinversion', () => {

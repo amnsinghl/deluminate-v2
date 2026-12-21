@@ -95,12 +95,12 @@ img,
 canvas,
 embed,
 object) {
-  filter: hue-rotate(180deg) invert(100%);
+  filter: hue-rotate(180deg) invert(100%) !important;
 }
 html[hc*="delumine-noimg"]:not([hc*="dynamic"][looks-dark]) :is(
 	video,
 	iframe[allowfullscreen]) {
-  filter: hue-rotate(180deg) invert(100%);
+  filter: hue-rotate(180deg) invert(100%) !important;
 }
 /* Avoid performing the uninversion process on anything that is a descendant of
  * something uninverted. */
@@ -112,7 +112,7 @@ img,
 canvas,
 embed,
 object) {
-  filter: none;
+  filter: none !important;
 }
 html[hc*="delumine-noimg"]:not([hc*="dynamic"][looks-dark]) :is(
 [style*="url"],
@@ -126,13 +126,13 @@ img,
 canvas,
 embed,
 object) {
-  filter: none;
+  filter: none !important;
 }
 /* Image -> Video/Iframe */
 html[hc*="delumine-noimg"]:not([hc*="dynamic"][looks-dark]) img :is(
 	video,
 	iframe[allowfullscreen]) {
-  filter: none;
+  filter: none !important;
 }
 html[hc*="delumine-noimg"]:not([hc*="dynamic"][looks-dark]) :is(
 [style*="url"],
@@ -142,7 +142,7 @@ embed,
 object) :is(
 	video,
 	iframe[allowfullscreen]) {
-  filter: none;
+  filter: none !important;
 }
 /* Video/Iframe -> Image */
 html[hc*="delumine-noimg"]:not([hc*="dynamic"][looks-dark]) :is(
@@ -154,7 +154,7 @@ img,
 canvas,
 embed,
 object) {
-  filter: none;
+  filter: none !important;
 }
 /* Video/Iframe -> Video/Iframe */
 html[hc*="delumine-noimg"]:not([hc*="dynamic"][looks-dark]) :is(
@@ -162,7 +162,7 @@ html[hc*="delumine-noimg"]:not([hc*="dynamic"][looks-dark]) :is(
 	iframe[allowfullscreen]) :is(
 	video,
 	iframe[allowfullscreen]) {
-  filter: none;
+  filter: none !important;
 }
 /* Reinvert iframes inside tags with background-images specified. */
 html[hc*="delumine-noimg"]:not([hc*="dynamic"][looks-dark]) :is(
@@ -174,7 +174,7 @@ canvas,
 embed,
 object,
 video) iframe {
-  filter: hue-rotate(180deg) invert(100%);
+  filter: hue-rotate(180deg) invert(100%) !important;
 }
 
 /* The "smart" filter is more selective about what to uninvert. */
@@ -200,12 +200,12 @@ html[hc*="delumine-smart"]:not([hc*="dynamic"][looks-dark]) body :is(
 	/* It's usually not desireable to invert these tags. */
 	embed:not([type$="pdf"]),
 	object) {
-  filter: hue-rotate(180deg) invert(100%);
+  filter: hue-rotate(180deg) invert(100%) !important;
 }
 html[hc*="delumine-smart"]:not([hc*="dynamic"][looks-dark]) body :is(
 	video,
 	iframe[allowfullscreen]) {
-  filter: hue-rotate(180deg) invert(100%);
+  filter: hue-rotate(180deg) invert(100%) !important;
 }
 /* Avoid performing the uninversion process on anything that is a descendant of
  * something uninverted. */
@@ -228,7 +228,7 @@ html[hc*="delumine-smart"]:not([hc*="dynamic"][looks-dark]) body img :is(
 	[style*=".WEBP"],
 	embed:not([type$="pdf"]),
 	object) {
-  filter: none;
+  filter: none !important;
 }
 html[hc*="delumine-smart"]:not([hc*="dynamic"][looks-dark]) body :is(
 	[itemprop="photo"],
@@ -264,13 +264,13 @@ html[hc*="delumine-smart"]:not([hc*="dynamic"][looks-dark]) body :is(
 	[style*=".WEBP"],
 	embed:not([type$="pdf"]),
 	object) {
-  filter: none;
+  filter: none !important;
 }
 /* Image -> Video/Iframe */
 html[hc*="delumine-smart"]:not([hc*="dynamic"][looks-dark]) body img :is(
 	video,
 	iframe[allowfullscreen]) {
-  filter: none;
+  filter: none !important;
 }
 html[hc*="delumine-smart"]:not([hc*="dynamic"][looks-dark]) body :is(
 	[itemprop="photo"],
@@ -291,7 +291,7 @@ html[hc*="delumine-smart"]:not([hc*="dynamic"][looks-dark]) body :is(
 	object) :is(
 	video,
 	iframe[allowfullscreen]) {
-  filter: none;
+  filter: none !important;
 }
 /* Video/Iframe -> Image */
 html[hc*="delumine-smart"]:not([hc*="dynamic"][looks-dark]) body :is(
@@ -314,7 +314,7 @@ html[hc*="delumine-smart"]:not([hc*="dynamic"][looks-dark]) body :is(
 	[style*=".WEBP"],
 	embed:not([type$="pdf"]),
 	object) {
-  filter: none;
+  filter: none !important;
 }
 /* Video/Iframe -> Video/Iframe */
 html[hc*="delumine-smart"]:not([hc*="dynamic"][looks-dark]) body :is(
@@ -322,7 +322,7 @@ html[hc*="delumine-smart"]:not([hc*="dynamic"][looks-dark]) body :is(
 	iframe[allowfullscreen]) :is(
 	video,
 	iframe[allowfullscreen]) {
-  filter: none;
+  filter: none !important;
 }
 /* Reinvert iframes inside tags with background-images specified. */
 html[hc*="delumine-smart"]:not([hc*="dynamic"][looks-dark]) body :is(
@@ -344,7 +344,7 @@ html[hc*="delumine-smart"]:not([hc*="dynamic"][looks-dark]) body :is(
 	embed,
 	object,
 	video) iframe {
-  filter: hue-rotate(180deg) invert(100%);
+  filter: hue-rotate(180deg) invert(100%) !important;
 }
 
 /* For the -all variant, we still want to uninvert videos and iframes (but not images). */
@@ -353,7 +353,7 @@ html[hc~="delumine-all"]:not([hc*="dynamic"][looks-dark]) :is(
 	object,
 	video,
 	iframe[allowfullscreen]) {
-  filter: hue-rotate(180deg) invert(100%);
+  filter: hue-rotate(180deg) invert(100%) !important;
 }
 /* Cleanup for -all variant */
 /* Anything -> Video/Object/Embed */
@@ -365,7 +365,7 @@ html[hc~="delumine-all"]:not([hc*="dynamic"][looks-dark]) :is(
 	embed,
 	object,
 	video) {
-  filter: none;
+  filter: none !important;
 }
 /* Anything -> Iframe */
 html[hc~="delumine-all"]:not([hc*="dynamic"][looks-dark]) :is(
@@ -373,7 +373,7 @@ html[hc~="delumine-all"]:not([hc*="dynamic"][looks-dark]) :is(
 	object,
 	video,
 	iframe[allowfullscreen]) iframe[allowfullscreen] {
-  filter: none;
+  filter: none !important;
 }
 
 /* Force text to plain black text on white (which, when inverted, is the

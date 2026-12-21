@@ -1,139 +1,109 @@
-Deluminate v2
-=============
+<p align="center">
+  <img src="docs/assets/logo-300.png" width="104" height="104" alt="Deluminate v2 logo">
+</p>
 
-This is a maintained fork of Deluminate, the extension that inverts page
-luminance so bright sites are easier on the eyes. It exists because the
-original extension stopped receiving development while its backlog kept
-growing.
+<h1 align="center">Deluminate v2</h1>
 
-- **Upstream:** the canonical source before this fork was
-  [codeberg.org/abstiles/deluminate](https://codeberg.org/abstiles/deluminate),
-  last commit May 2026, release 1.1.0. The
-  [GitHub mirror](https://github.com/abstiles/deluminate) last changed in
-  August 2024 and carries 255 open issues and two open pull requests.
-- **Why v2:** reading the 1.1.0 source, the startup path can answer a page
-  before the stored settings have loaded, which turns the extension back on
-  after it was disabled; settings writes compete, and Normal can get stuck.
-  These are the most-reported failures in the backlog and they are still
-  present in the released code. This fork works through the open reports in
-  priority order, starting with the controls, and keeps the existing modes,
-  popup and per-site settings.
-- **Relationship to upstream:** an independent fork by Aman Singhal, not
-  affiliated with the original author or the Chrome Web Store listing. Issues
-  and pull requests are welcome here. Nothing is published to the original
-  listing without the original maintainer's involvement.
+<p align="center"><strong>Dark mode for bright websites that keeps photos natural.</strong></p>
 
-- **Website:** <https://amnsinghl.github.io/deluminate-v2/>
-- **Download:** the [latest release](https://github.com/amnsinghl/deluminate-v2/releases/latest)
-  carries `deluminate-v2-edge-2.0.0.zip` for Edge, Chrome and other Chromium
-  browsers, and `deluminate-v2-firefox-2.0.0.zip` for Firefox and Zen.
+<p align="center">
+  <a href="https://github.com/amnsinghl/deluminate-v2/releases/latest"><img src="https://img.shields.io/github/v/release/amnsinghl/deluminate-v2?style=for-the-badge&label=release&color=B2A2FF" alt="Latest release"></a>
+  <a href="https://amnsinghl.github.io/deluminate-v2/"><img src="https://img.shields.io/badge/website-deluminate%20v2-0D0E14?style=for-the-badge&logo=githubpages&logoColor=B2A2FF" alt="Website"></a>
+  <img src="https://img.shields.io/badge/license-BSD--2--Clause-F4B87C?style=for-the-badge" alt="BSD-2-Clause license">
+</p>
 
-Licensed BSD-2-Clause, as upstream. Original author: Anjou Stiles.
+<p align="center">
+  <a href="https://amnsinghl.github.io/deluminate-v2/">Website</a> ·
+  <a href="https://github.com/amnsinghl/deluminate-v2/releases/latest">Download</a> ·
+  <a href="PRIVACY.md">Privacy</a> ·
+  <a href="https://github.com/amnsinghl/deluminate-v2/issues">Report an issue</a>
+</p>
 
-Deluminate
-==========
+Deluminate v2 inverts the luminance of bright web pages so they are easier on the eyes, while photos and videos keep looking natural. Pick a filter for a whole site or a single path, tune how the page handles images, inputs and backgrounds, and switch it on the fly with the popup or a keyboard shortcut. Settings stay in your browser. It works in Chrome, Edge, Dia and other Chromium browsers, and in Firefox and Zen.
 
-An extension for Google Chrome (and Chromium) that inverts the luminance of
-websites to make them easier on the eyes.
+<p align="center">
+  <img src="docs/assets/screenshot-1280x800.png" width="880" alt="Deluminate v2 popup showing the site scope card and six modes">
+</p>
 
-**Warning:** because of the way this extension inverts the luminance of
-rendered pages, it may cause noticeable slowdowns for some users. If this
-happens, try pasting chrome://flags/ into your URL bar and click 'enable' on
-the "Override software rendering list" option. Otherwise, you may prefer
-another extension that uses custom CSS to set the default background and text
-color of web pages.
+## Features
 
-Details
--------
+- **Six modes.** Smart invert (the default) keeps photos and videos looking natural; Invert all flips everything; Keep images leaves images untouched; Normal turns filtering off; Dim lowers brightness with a five-step slider; Low contrast reduces contrast on pages that are already dark.
+- **Per-site and per-path rules.** The address in the popup is a clickable breadcrumb. Choose the whole site or just a path, and copy the current look to every site with **Set as default**.
+- **Fine-tuning.** Avoid inverting sites that are already dark, add low contrast on top of any mode, force white text on black in inputs, kill page backgrounds, or leave CSS backgrounds inverted.
+- **Shortcuts.** <kbd>Shift</kbd>+<kbd>F11</kbd> switches Deluminate on or off globally; <kbd>Shift</kbd>+<kbd>F12</kbd> toggles the current site. Both work on ordinary web pages.
+- **Rebuilt popup.** A 380px dark panel with a power switch, site scope card, two-column mode grid, Dim amount slider and fine-tuning pills. Every control and shortcut from 1.1.0 is still there.
+- **Private by default.** No accounts, analytics, telemetry or remote servers. See [PRIVACY.md](PRIVACY.md).
 
-Invert the brightness of the web without changing the colors! Useful as a night
-mode to darken most bright web sites (like Google), or just for making the web
-soothing black instead of glaring white. Tries not to ruin images by blowing
-out the contrast or changing the colors. It also offers a low-contrast mode and
-three strategies for dealing with images, configurable on a per-site basis!
+## Why Deluminate v2
 
-### Invert Everything ###
-In this mode, the luminance is inverted on everything, including all images.
+Deluminate v2 starts from the last Deluminate release, 1.1.0. Upstream development stopped while the GitHub mirror accumulated 255 open issues and two open pull requests. This fork fixes the most-reported control and lifecycle failures, keeps the existing modes, per-site settings and shortcuts, and ships fresh packages for Chromium browsers and Firefox.
 
-### Keep Images Normal ###
-In this mode, the plugin tries to avoid inverting the luminance on all images.
-Useful for websites that make strange decisions about image types (e.g., using
-PNGs for photos).
+| Area | Deluminate 1.1.0 | Deluminate v2 2.0.0 |
+| --- | --- | --- |
+| **Startup and Off** | A page could be answered from default settings before stored settings loaded, so the extension turned itself back on after you disabled it. | Startup waits for one validated settings snapshot, so Off stays off across navigation. (PR #1) |
+| **Navigation and route changes** | Same-document navigation could keep the old page rule, and a late reply could overwrite newer state. | One controller per document re-applies the rule across history changes, `popstate` and `pageshow`, ignores state for another route, and orders replies by generation, revision and sequence. Site toggles resolve the active tab. (PR #2, PR #5) |
+| **Script injection** | A worker restart or a failed ping could inject the content script twice and duplicate listeners, stylesheets and observers. | Startup pings each tab and injects only when no live controller answers; the content script guards against double injection and retries once where needed. (PR #2) |
+| **Settings migration** | A corrupt or non-string v1 settings blob could break migration; stored modifier names differed from the ones the popup writes. | v1 values are validated and safely migrated, JSON parsing survives corrupt data, and modifiers use one canonical set of names. (PR #2) |
+| **Popup** | A 500px fieldset form. | Rebuilt Eclipse panel with a power switch, clickable site scope card, two-column mode grid, Dim slider and fine-tuning pills. (PR #6) |
+| **Packaging and manifest** | Chrome-only manifest shape and no store preparation. | Manifest v3 clean for Chromium and Edge (only `background.service_worker`), a separate Firefox package with `background.scripts`, name `Deluminate v2`, version 2.0.0, and a privacy policy. (PR #7, PR #12) |
+| **Tests** | The test suite was removed with the upstream release pipeline. | `npm test` runs 99 specs plus startup and lifecycle scenarios, and `npm run lint` runs clean. (PR #4, PR #5) |
 
-### Smart Invert Images ###
-The default--this mode tries to intelligently choose whether images should be
-inverted or not based on criteria like the following:
+This is the first v2 release. It covers startup, page lifecycle, popup, packaging and manifest work; the remaining reports are tracked for later releases.
 
- * Avoid inverting videos.
- * Since PNGs and GIFs are often used as stylistic elements and logos, they are
-   typically safe to invert without looking strange. These images are detected
-   by their file extensions.
- * Other images (in particular JPEGs) are typically photos that are often
-   unrecognizable when inverted, so avoid inverting these.
+## Install
 
-### Low Contrast ###
-This mode does not invert the luminance of the site. It only lowers the
-contrast. Useful for sites that are mostly dark but have large, bright sections
-that are distracting.
+Grab the package from the [latest release](https://github.com/amnsinghl/deluminate-v2/releases/latest). Both builds are unsigned. The [website](https://amnsinghl.github.io/deluminate-v2/#install) walks through the same steps with screenshots.
 
-### Dim ###
-This mode does not invert the luminance of the site. It lowers the brightness
-only.
+### Chrome and other Chromium browsers
 
-Additional Options
-------------------
+Manual install through `chrome://extensions` takes about a minute. The page has the [step-by-step Chrome guide](https://amnsinghl.github.io/deluminate-v2/#chrome-manual).
 
-### Low Contrast ###
+1. Download `deluminate-v2-edge-2.0.0.zip` and extract it to a folder. Keep the folder where it is: Chrome loads the extension from it on every start.
+2. Open `chrome://extensions` (or `edge://extensions` in Edge).
+3. Turn on **Developer mode** in the top-right corner.
+4. Click **Load unpacked** in the top-left, choose the extracted folder containing `manifest.json`, and confirm.
+5. Pin Deluminate from the extensions menu (the puzzle-piece icon).
+6. Open any ordinary web page and click the Deluminate icon, or use <kbd>Shift</kbd>+<kbd>F11</kbd> / <kbd>Shift</kbd>+<kbd>F12</kbd>.
 
-Reduce the contrast on any page in addition to any of the above page filters.
+Chrome does not run extensions on `chrome://` pages or the Chrome Web Store, and it disables unpacked extensions when Developer mode is turned off. After replacing the folder contents for an update, click **Reload** on `chrome://extensions`.
 
-### Aggressively Invert Text Input ###
+There is no Chrome Web Store listing for this fork, and the Deluminate listing on the Chrome Web Store is the original author's 1.1.0 build. A Microsoft Edge Add-ons listing is prepared and not live yet; until it is approved, install the zip manually as above.
 
-Force certain text inputs to white text on black in an inversion mode.
+### Firefox and Zen
 
-### Kill Backgrounds ###
+1. Download `deluminate-v2-firefox-2.0.0.zip` from the release.
+2. Open `about:debugging#/runtime/this-firefox`.
+3. Click **Load Temporary Add-on** and pick the zip or its `manifest.json`.
 
-Force the main page background to black and remove any background images on the
-page.
+Firefox loads unsigned add-ons only for the session, so reload the add-on after a restart.
 
-### Avoid Inverting Dark Sites ###
+### From source
 
-Detects whether a web page seems like it's already using a dark mode and
-doesn't apply the inversion to those pages.
+Clone the repository and load the repository root (the folder with `manifest.json`) the same way: **Load unpacked** in Chrome or Edge, or **Load Temporary Add-on** in Firefox.
 
-Installation
-------------
+```bash
+git clone https://github.com/amnsinghl/deluminate-v2.git
+cd deluminate-v2
+npm install
+npm test        # 99 specs, startup and lifecycle scenarios
+npm run lint
+```
 
-There is no Chrome Web Store listing for this fork. The Deluminate extension
-on the Chrome Web Store is the original author's 1.1.0 build; it does not
-contain the changes in this repository. A Microsoft Edge Add-ons listing is
-prepared and not live yet; the release packages install in developer mode
-until then.
+To build extension packages, use the Makefile targets (needs `make`, `jq` and `zip`; the Firefox target also uses `npx web-ext`):
 
-From the release: extract the Chromium zip, open `edge://extensions` or
-`chrome://extensions`, turn on Developer mode, click Load unpacked and pick
-the extracted folder. For Firefox or Zen, open
-`about:debugging#/runtime/this-firefox`, click Load Temporary Add-on and pick
-the Firefox zip.
+```bash
+make package_edge     # build/deluminate-v2-edge-2.0.0.zip, Chromium manifest
+make package_firefox  # web-ext-artifacts/..., Firefox manifest with background.scripts
+```
 
-To run this version from source:
+## Privacy
 
-  * **Chrome or Chromium:** open `chrome://extensions`, turn on Developer mode,
-    click **Load unpacked**, and select the repository root (the folder that
-    holds `manifest.json`).
-  * **Firefox:** open `about:debugging`, go to **This Firefox**, click **Load
-    Temporary Add-on**, and select `manifest.json` in the repository root.
+Deluminate v2 stores page color schemes, site rules and global switches in `chrome.storage.local` on your device. It does not send them anywhere. To apply your chosen look, it reads the page's document and styles for that page; nothing read from a page is stored beyond your local settings. In Smart invert, the optional **Detect animated GIFs** setting may fetch an image the page already displays to check whether it is animated. The full text is in [PRIVACY.md](PRIVACY.md).
 
-To build an archive: on `master`, `make package` writes `deluminate.zip` in the
-repository root, with no branch name in it; on any other branch it writes
-`build/deluminate-<branch>.zip`, renames the manifest to `Deluminate-<branch>`
-and adds a build number to the version. Neither zip installs as-is. Extract it
-and use **Load unpacked** on the extracted folder, or load the repository root
-as above; `make package` is only needed for handing the extension to someone
-else.
+## License and credits
 
-`make package_firefox` writes an unsigned build under `web-ext-artifacts/`,
-named `deluminate-<version>.zip` on `master` and
-`deluminate-<branch>-<version>.zip` on any other branch. Standard Firefox loads
-it only as a temporary add-on: **about:debugging → This Firefox → Load
-Temporary Add-on**, then pick the zip. It cannot be installed persistently.
+Deluminate v2 is an independent fork by Aman Singhal. It is not affiliated with the original author or the Chrome Web Store listing. Original Deluminate by Anjou Stiles, licensed [BSD-2-Clause](LICENSE.txt).
+
+- Upstream source: [codeberg.org/abstiles/deluminate](https://codeberg.org/abstiles/deluminate) (release 1.1.0)
+- GitHub mirror: [github.com/abstiles/deluminate](https://github.com/abstiles/deluminate)
+- v2 website: [amnsinghl.github.io/deluminate-v2](https://amnsinghl.github.io/deluminate-v2/)

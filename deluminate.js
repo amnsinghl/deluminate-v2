@@ -7,6 +7,9 @@ let backdrop;
 let animGifHandler;
 let newImageHandler;
 let rootWatcher;
+let overlayWatcher;
+let overlayTimer;
+let overlayMarked = new Set();
 let lastAppliedGeneration = -1;
 let lastAppliedRevision = -1;
 let lastAppliedSequence = -1;
@@ -185,6 +188,38 @@ function onExtensionMessage(request, sender, sendResponse) {
     });
   } else {
     animGifHandler.disconnect();
+  }
+  if (request.enabled && request.scheme.indexOf("delumine") >= 0) {
+    afterDomLoaded(() => {
+      if (!overlayWatcher) {
+        overlayWatcher = new MutationObserver(scheduleOverlayMarking);
+        overlayWatcher.observe(document.documentElement, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ["class", "style", "hidden", "aria-hidden", "src", "srcset"]
+        });
+        window.addEventListener("scroll", scheduleOverlayMarking, { passive: true });
+        document.addEventListener("scroll", scheduleOverlayMarking, { passive: true, capture: true });
+        window.addEventListener("resize", scheduleOverlayMarking);
+        document.addEventListener("load", scheduleOverlayMarking, true);
+        document.addEventListener("transitionend", scheduleOverlayMarking, true);
+        document.addEventListener("animationend", scheduleOverlayMarking, true);
+      }
+      scheduleOverlayMarking();
+    });
+  } else {
+    if (overlayWatcher) {
+      overlayWatcher.disconnect();
+      overlayWatcher = null;
+    }
+    window.removeEventListener("scroll", scheduleOverlayMarking);
+    document.removeEventListener("scroll", scheduleOverlayMarking, true);
+    window.removeEventListener("resize", scheduleOverlayMarking);
+    document.removeEventListener("load", scheduleOverlayMarking, true);
+    document.removeEventListener("transitionend", scheduleOverlayMarking, true);
+    document.removeEventListener("animationend", scheduleOverlayMarking, true);
+    clearOverlayMarks();
   }
   if (sendResponse) {
     sendResponse(carriesState ? stateAcknowledgement(true, request) : undefined);
@@ -378,6 +413,268 @@ function restartDeepImageProcessing() {
   deepImageProcessing();
 }
 
+/* Text and icons placed directly over photos or videos that were kept natural
+ * (hero media) stay inverted, so light text lands on a bright photo. Find the
+ * elements whose only inversion comes from the root filter and that sit wholly
+ * on a natural media rect, then give them the same re-invert filter so their
+ * original colors come back. */
+const overlayMediaSelector = 'img, video, iframe[allowfullscreen], embed, object, [role="img"], [itemprop="photo"], [itemprop="image"], [data-src], [data-canonical-src], [deluminate_imageType], [style*="url"]';
+
+function invertAmount(filterValue) {
+  if (!filterValue || filterValue === 'none') return 0;
+  let total = 0;
+  for (const match of filterValue.matchAll(/invert\(([^)]+)\)/g)) {
+    const raw = match[1].trim();
+    const value = raw.endsWith('%') ? parseFloat(raw) / 100 : parseFloat(raw);
+    if (!Number.isNaN(value)) total += value;
+  }
+  return total;
+}
+
+function isInvertedByFilter(element) {
+  let total = 0;
+  for (let node = element; node && node.nodeType === 1; node = node.parentElement) {
+    total += invertAmount(getComputedStyle(node).filter);
+  }
+  return Math.abs(total % 2) > 0.5;
+}
+
+function isReinvertedMedia(element) {
+  const filter = getComputedStyle(element).filter;
+  return !!filter && filter !== 'none'
+    && /hue-rotate\(180deg\)/.test(filter)
+    && /invert\((1|100%)\)/.test(filter);
+}
+
+function hasOpaqueSurface(element) {
+  const style = getComputedStyle(element);
+  const background = style.backgroundColor.match(/rgba?\(([^)]+)\)/);
+  let alpha = 0;
+  if (background) {
+    const parts = background[1].split(/[,\s/]+/).map(Number);
+    alpha = parts.length > 3 ? parts[3] : 1;
+  }
+  const image = style.backgroundImage && style.backgroundImage !== 'none';
+  return alpha >= 0.6 || image;
+}
+
+function clearOverlayMarks() {
+  for (const element of overlayMarked) {
+    element.removeAttribute('deluminate_overlay');
+  }
+  overlayMarked = new Set();
+}
+
+// Intersect a rect with ancestors that clip their contents, so elements pushed
+// outside a carousel or slide are not mistaken for visible ones.
+function clippedRect(rect, element) {
+  let left = rect.left;
+  let top = rect.top;
+  let right = rect.right;
+  let bottom = rect.bottom;
+  for (let node = element.parentElement;
+      node && node !== document.body && node !== document.documentElement;
+      node = node.parentElement) {
+    const style = getComputedStyle(node);
+    if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
+    const owner = node.getBoundingClientRect();
+    if (style.overflowX !== 'visible') {
+      left = Math.max(left, owner.left);
+      right = Math.min(right, owner.right);
+    }
+    if (style.overflowY !== 'visible') {
+      top = Math.max(top, owner.top);
+      bottom = Math.min(bottom, owner.bottom);
+    }
+    if (right <= left || bottom <= top) return null;
+  }
+  return { left, top, right, bottom };
+}
+
+// A gradient or translucent layer between the media and its text (a hero
+// scrim) gets inverted with the page, and the inverted text stays in step
+// with it. Restoring the original text color would fight that scrim, so leave
+// those elements inverted.
+function isOverlayScrim(style) {
+  if (/gradient/.test(style.backgroundImage || '')) return true;
+  const match = (style.backgroundColor || '').match(/rgba?\(([^)]+)\)/);
+  if (!match) return false;
+  const parts = match[1].split(/[,\s/]+/).map(Number);
+  const alpha = parts.length > 3 ? parts[3] : 1;
+  return alpha > 0.05 && alpha < 0.95;
+}
+
+function markOverlayElements() {
+  if (checkDisconnected()) return;
+  clearOverlayMarks();
+  const html = document.documentElement;
+  const hc = html.getAttribute(rootAttribute) || '';
+  if (!document.body || !hc.includes('delumine')
+      || (hc.includes('dynamic') && html.hasAttribute(looksDarkAttribute))
+      || !invertAmount(getComputedStyle(html).filter)) {
+    return;
+  }
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const media = [];
+  const mediaElements = new Set();
+  const mediaAncestors = new Set();
+  for (const element of document.querySelectorAll(overlayMediaSelector)) {
+    if (!isReinvertedMedia(element)) continue;
+    const style = getComputedStyle(element);
+    if (style.display === 'none' || style.visibility === 'hidden'
+        || Number(style.opacity) < 0.1) continue;
+    const rect = element.getBoundingClientRect();
+    if (rect.width < 260 || rect.height < 140) continue;
+    const clipped = clippedRect(rect, element);
+    if (!clipped) continue;
+    const visibleWidth = Math.min(vw, clipped.right) - Math.max(0, clipped.left);
+    const visibleHeight = Math.min(vh, clipped.bottom) - Math.max(0, clipped.top);
+    if (visibleWidth < 120 || visibleHeight < 50) continue;
+    media.push({ element, rect });
+    mediaElements.add(element);
+    for (let node = element.parentElement;
+        node && node !== document.body; node = node.parentElement) {
+      mediaAncestors.add(node);
+    }
+  }
+  if (!media.length) return;
+  const layers = [];
+  const rawCandidates = [];
+  for (const element of document.querySelectorAll('body *')) {
+    const tag = element.tagName;
+    if (/^(SCRIPT|STYLE|LINK|META|NOSCRIPT|TEMPLATE|BR|HR)$/.test(tag)) continue;
+    const rect = element.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) continue;
+    if (rect.right <= 0 || rect.bottom <= 0 || rect.left >= vw || rect.top >= vh) continue;
+    let touchesMedia = false;
+    for (const item of media) {
+      const mr = item.rect;
+      if (rect.right > mr.left && rect.left < mr.right
+          && rect.bottom > mr.top && rect.top < mr.bottom) {
+        touchesMedia = true;
+        break;
+      }
+    }
+    if (!touchesMedia) continue;
+    const style = getComputedStyle(element);
+    if (style.display === 'none' || style.visibility === 'hidden'
+        || Number(style.opacity) < 0.1) continue;
+    if (rect.width >= 60 && rect.height >= 30 && isOverlayScrim(style)) {
+      layers.push({ element, rect });
+    }
+    if (rect.width < 16 || rect.height < 8) continue;
+    if (mediaElements.has(element) || mediaAncestors.has(element)) continue;
+    const text = (element.textContent || '').trim();
+    const labelledIcon = !text && element.getAttribute('aria-label')
+      && /^(A|BUTTON|DIV|SPAN)$/.test(tag)
+      && rect.width >= 12 && rect.height >= 12
+      && rect.width <= 360 && rect.height <= 220;
+    const isIcon = !element.closest('[role="img"]')
+      && (tag === 'IMG' || tag === 'SVG' || labelledIcon);
+    let needed = 0.8;
+    if (isIcon) {
+      if (rect.width < 12 || rect.height < 12
+          || rect.width > 360 || rect.height > 220) continue;
+      needed = 0.7;
+    } else {
+      const formText = /^(INPUT|TEXTAREA|SELECT)$/.test(tag)
+        && (element.value || element.placeholder || element.getAttribute('aria-label'));
+      const button = tag === 'BUTTON' && text;
+      if (!text && !formText && !button && tag !== 'SVG') continue;
+    }
+    if (!isInvertedByFilter(element)) continue;
+    let matchedMedia = null;
+    for (const item of media) {
+      const mr = item.rect;
+      if (rect.width * rect.height > mr.width * mr.height * 1.05) continue;
+      const width = Math.max(0, Math.min(rect.right, mr.right) - Math.max(rect.left, mr.left));
+      const height = Math.max(0, Math.min(rect.bottom, mr.bottom) - Math.max(rect.top, mr.top));
+      if ((width * height) / (rect.width * rect.height) >= needed) {
+        matchedMedia = item.element;
+        break;
+      }
+    }
+    if (!matchedMedia) continue;
+    const visible = clippedRect(rect, element);
+    if (!visible) continue;
+    const viewLeft = Math.max(0, visible.left);
+    const viewTop = Math.max(0, visible.top);
+    const viewRight = Math.min(vw, visible.right);
+    const viewBottom = Math.min(vh, visible.bottom);
+    const visibleArea = Math.max(0, viewRight - viewLeft) * Math.max(0, viewBottom - viewTop);
+    if (visibleArea < 0.25 * rect.width * rect.height) continue;
+    const pointX = (viewLeft + viewRight) / 2;
+    const pointY = (viewTop + viewBottom) / 2;
+    if (pointX < 0 || pointY < 0 || pointX >= vw || pointY >= vh) continue;
+    // A solid or image background already keeps its own text readable under
+    // inversion; leave it alone. Ancestors that contain the media are skipped
+    // because the media paints over their background.
+    let onSurface = false;
+    for (let node = element;
+        node && node !== document.body && node !== document.documentElement;
+        node = node.parentElement) {
+      if (mediaElements.has(node)) break;
+      if (mediaAncestors.has(node)) continue;
+      if (hasOpaqueSurface(node)) { onSurface = true; break; }
+    }
+    if (onSurface) continue;
+    // Marking a container that holds re-inverted media would invert the media
+    // too, so only mark elements with no media inside.
+    if (element.querySelector(
+      'img, video, iframe, canvas, picture, [role="img"], [deluminate_imageType]')) {
+      continue;
+    }
+    rawCandidates.push({
+      element,
+      area: rect.width * rect.height,
+      pointX,
+      pointY,
+      matchedMedia,
+    });
+  }
+  const candidates = [];
+  for (const candidate of rawCandidates) {
+    const coveredByScrim = layers.some(layer => {
+      if (layer.element === candidate.element
+          || layer.element.contains(candidate.element)
+          || candidate.element.contains(layer.element)) {
+        return false;
+      }
+      if (layer.element.contains(candidate.matchedMedia)) return false;
+      if (!(candidate.matchedMedia.compareDocumentPosition(layer.element)
+          & Node.DOCUMENT_POSITION_FOLLOWING)) {
+        return false;
+      }
+      const r = layer.rect;
+      return candidate.pointX >= r.left && candidate.pointX <= r.right
+        && candidate.pointY >= r.top && candidate.pointY <= r.bottom;
+    });
+    if (!coveredByScrim) candidates.push(candidate);
+  }
+  candidates.sort((a, b) => b.area - a.area);
+  const selected = [];
+  for (const candidate of candidates) {
+    if (selected.some(s => s.element === candidate.element
+        || s.element.contains(candidate.element)
+        || candidate.element.contains(s.element))) continue;
+    selected.push(candidate);
+  }
+  for (const { element } of selected) {
+    element.setAttribute('deluminate_overlay', '1');
+    overlayMarked.add(element);
+  }
+}
+
+function scheduleOverlayMarking() {
+  if (checkDisconnected() || document.hidden) return;
+  if (overlayTimer) return;
+  overlayTimer = setTimeout(() => {
+    overlayTimer = null;
+    markOverlayElements();
+  }, 250);
+}
+
 let detectAlreadyDarkComplete = false;
 function detectAlreadyDark() {
   if (detectAlreadyDarkComplete) return;
@@ -407,6 +704,7 @@ function setLooksDark(dark) {
   } else {
     document.documentElement.removeAttribute(looksDarkAttribute);
   }
+  scheduleOverlayMarking();
 }
 
 // Return -1 for a dark page background, 1 for a light one, or null when the
@@ -644,12 +942,24 @@ function init() {
 }
 
 function unloadAll() {
-  const watchers = [animGifHandler, newImageHandler, rootWatcher, themeWatcher];
+  const watchers = [animGifHandler, newImageHandler, rootWatcher, themeWatcher, overlayWatcher];
   for (const watcher of watchers) {
     if (watcher?.disconnect) {
       watcher.disconnect();
     }
   }
+  overlayWatcher = null;
+  if (overlayTimer) {
+    clearTimeout(overlayTimer);
+    overlayTimer = null;
+  }
+  window.removeEventListener("scroll", scheduleOverlayMarking);
+  document.removeEventListener("scroll", scheduleOverlayMarking, true);
+  window.removeEventListener("resize", scheduleOverlayMarking);
+  document.removeEventListener("load", scheduleOverlayMarking, true);
+  document.removeEventListener("transitionend", scheduleOverlayMarking, true);
+  document.removeEventListener("animationend", scheduleOverlayMarking, true);
+  clearOverlayMarks();
   document.removeEventListener('keydown', onEvent, false);
   window.removeEventListener('pageshow', requestPageState, false);
   window.removeEventListener('popstate', requestPageState, false);

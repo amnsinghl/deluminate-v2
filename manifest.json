@@ -5,6 +5,9 @@
   },
   "action": {
     "default_icon": {
+      "16": "deluminate-16.png",
+      "32": "deluminate-32.png",
+      "48": "deluminate-48.png",
       "128": "deluminate-128.png"
     },
     "default_popup": "popup.html",
@@ -20,6 +23,9 @@
   },
   "description": "Invert the luminance of a website to make it easier on the eyes.",
   "icons": {
+    "16": "deluminate-16.png",
+    "32": "deluminate-32.png",
+    "48": "deluminate-48.png",
     "128": "deluminate-128.png"
   },
   "name": "Deluminate v2",

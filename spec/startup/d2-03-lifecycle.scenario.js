@@ -324,10 +324,21 @@ describe('D2-03 page lifecycle', () => {
       await drain();
       expect(queries.length).toBeGreaterThan(0);
       expect(queries[0].active).toBe(true);
-      const savedSites = store.sites || [];
+      let savedSites = store.sites || [];
       expect(savedSites.some(row => row[0] === 'example.com/b')).toBe(true);
       expect(savedSites.some(row => row[0] === 'www.example.com')).toBe(false);
       expect(document.documentElement.hasAttribute('hc')).toBe(false);
+
+      // 5b. Toggling again from Normal must restore the default scheme, not
+      //     hand a SiteSettings object to setSiteScheme (issue #762 / D2-05).
+      workerListener({'toggle_site': true}, {}, () => {});
+      await drain();
+      savedSites = store.sites || [];
+      const restored = savedSites.find(row => row[0] === 'example.com/b');
+      expect(restored).toBeTruthy();
+      expect(restored[1]).toBe('smart');
+      expect(document.documentElement.getAttribute('hc'))
+        .toContain('delumine-smart');
 
       // 6. A new worker generation's state is newer than the previous
       //    generation at any revision/sequence, so a restart lands without a

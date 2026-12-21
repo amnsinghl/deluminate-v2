@@ -18,7 +18,7 @@
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; scroll-padding-top: 84px; }
 body {
   margin: 0;
   color: var(--text);
@@ -113,6 +113,9 @@ h2 { margin: 0; font-size: 30px; letter-spacing: -0.03em; line-height: 1.15; }
 .card a { color: var(--violet); }
 
 .install-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.install-card.wide { grid-column: 1 / -1; }
+.install-card .lead { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+.install-card.wide ol, .install-card.wide .note { max-width: 76ch; }
 .install-card .tag {
   display: inline-block; margin-bottom: 12px; padding: 3px 9px; border-radius: 999px;
   font-size: 10.5px; font-weight: 650; letter-spacing: .04em;

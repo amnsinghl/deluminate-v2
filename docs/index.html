@@ -41,7 +41,7 @@
           <a class="btn primary" href="https://github.com/amnsinghl/deluminate-v2/releases/latest">Download v2.0.0</a>
           <a class="btn" href="https://github.com/amnsinghl/deluminate-v2">View source</a>
         </div>
-        <p class="fine">Works in Edge, Chrome, Dia and other Chromium browsers, and in Firefox and Zen as an unsigned build. The Edge Add-ons listing is not live yet; the download above installs in any Chromium browser in a minute.</p>
+        <p class="fine">Works in Edge, Chrome, Dia and other Chromium browsers, and in Firefox and Zen as an unsigned build. The Edge Add-ons listing is not live yet; the download above installs in any Chromium browser in a minute, and the <a href="#chrome-manual">Chrome steps</a> are below.</p>
       </div>
       <div class="hero-art">
         <img class="popup" src="assets/popup.png" width="380" height="480" alt="Deluminate v2 popup showing the Smart invert mode selected">
@@ -87,13 +87,27 @@
     <div class="wrap">
       <h2>Install</h2>
       <p class="sub">Grab the package from the <a href="https://github.com/amnsinghl/deluminate-v2/releases/latest">latest release</a>. Builds are unsigned, so browsers ask you to load them in developer mode.</p>
+      <article class="card install-card wide" id="chrome-manual">
+        <span class="tag">Chrome · manual install</span>
+        <h3>Install in Chrome manually</h3>
+        <p class="lead">Chrome loads the unpacked folder in developer mode. It takes about a minute.</p>
+        <ol>
+          <li>Download <a href="https://github.com/amnsinghl/deluminate-v2/releases/latest">deluminate-v2-edge-2.0.0.zip</a> and extract it to a folder. Keep the folder where it is: Chrome reads the extension from it on every start.</li>
+          <li>Open a new tab and go to <code>chrome://extensions</code>.</li>
+          <li>Turn on <strong>Developer mode</strong> with the toggle in the top-right corner.</li>
+          <li>Click <strong>Load unpacked</strong> in the top-left, choose the extracted folder (the one that contains <code>manifest.json</code>), and confirm.</li>
+          <li>Pin Deluminate from the extensions menu (the puzzle-piece icon) so its button stays on the toolbar.</li>
+          <li>Open any ordinary web page and click the Deluminate icon, or press <kbd>Shift</kbd>+<kbd>F11</kbd> to switch it on or off globally, or <kbd>Shift</kbd>+<kbd>F12</kbd> to toggle the current site.</li>
+        </ol>
+        <p class="note">Chrome does not run extensions on <code>chrome://</code> pages or the Chrome Web Store, so test on a normal website. If Chrome shows a notice about developer-mode extensions on startup, choose Keep. To update later, replace the folder contents and click Reload on <code>chrome://extensions</code>.</p>
+      </article>
       <div class="install-grid">
         <article class="card install-card">
-          <span class="tag">Edge · Chrome · Dia</span>
-          <h3>Chromium browsers</h3>
+          <span class="tag">Edge · Dia</span>
+          <h3>Edge and other Chromium browsers</h3>
           <ol>
             <li>Download <code>deluminate-v2-edge-2.0.0.zip</code> and extract it to a folder.</li>
-            <li>Open <code>edge://extensions</code> (or <code>chrome://extensions</code>).</li>
+            <li>Open <code>edge://extensions</code> (or your browser's extensions page).</li>
             <li>Turn on <strong>Developer mode</strong>.</li>
             <li>Click <strong>Load unpacked</strong> and select the extracted folder.</li>
           </ol>

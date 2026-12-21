@@ -181,7 +181,7 @@ video) iframe {
 html[hc*="delumine-smart"]:not([hc*="dynamic"][looks-dark]) body :is(
 	/* Leave PNG and GIF format images inverted, since they usually are
 	 * identifiable even when inverted. */
-	img:not([src$=".png"]):not([src$=".gif"]):not([src$=".PNG"]):not([src$=".GIF"]):not([src$=".svg"]):not([src$=".SVG"]):not([src^="data:image"]):not([src^="blob:"]):not([aria-hidden="true"][alt]:not([alt=""])),
+	img:not([src$=".png"]):not([src$=".gif"]):not([src$=".PNG"]):not([src$=".GIF"]):not([src$=".svg"]):not([src$=".SVG"]):not([src^="data:image"]):not([src^="blob:"]),
 	[itemprop="photo"],
 	[itemprop="image"],
 	[role="img"],

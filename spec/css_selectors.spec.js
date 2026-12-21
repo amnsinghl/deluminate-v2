@@ -37,6 +37,8 @@ const FIXTURE = `<!DOCTYPE html>
       <img id="webp-img" src="image.webp">
       <img id="png-img" src="image.png">
       <img id="gif-img" src="image.gif">
+      <img id="aria-hidden-img" src="image.jpg" alt="Product photo" aria-hidden="true">
+      <img id="aria-hidden-png" src="image.png" alt="Decorative icon" aria-hidden="true">
       <div id="jpg-bg" deluminate_imageType="jpg"></div>
       <div id="png-bg" deluminate_imageType="png"></div>
     </body>
@@ -93,6 +95,15 @@ describe('CSS Selector Logic', () => {
     expect(computedFilter(byId('png-img'), RULES)).toBe('');
     expect(computedFilter(byId('gif-img'), RULES)).toBe('');
     expect(computedFilter(byId('png-bg'), RULES)).toBe('');
+  });
+
+  it('re-inverts photos marked aria-hidden, as Amazon and Temu product cards do', () => {
+    // An aria-hidden="true" + alt pair is common on visible product images
+    // (Amazon search cards, Temu tiles). Excluding it left those photos
+    // negative while the rest of the page was dark. The image is still a
+    // photo; only PNG/GIF icons stay inverted.
+    expect(computedFilter(byId('aria-hidden-img'), RULES)).toBe(REINVERT_FILTER);
+    expect(computedFilter(byId('aria-hidden-png'), RULES)).toBe('');
   });
 });
 

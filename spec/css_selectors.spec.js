@@ -41,6 +41,7 @@ const FIXTURE = `<!DOCTYPE html>
       <img id="aria-hidden-png" src="image.png" alt="Decorative icon" aria-hidden="true">
       <div id="jpg-bg" deluminate_imageType="jpg"></div>
       <div id="png-bg" deluminate_imageType="png"></div>
+      <p id="overlay-text" deluminate_overlay="1">Hero headline</p>
     </body>
   </html>`;
 
@@ -104,6 +105,22 @@ describe('CSS Selector Logic', () => {
     // photo; only PNG/GIF icons stay inverted.
     expect(computedFilter(byId('aria-hidden-img'), RULES)).toBe(REINVERT_FILTER);
     expect(computedFilter(byId('aria-hidden-png'), RULES)).toBe('');
+  });
+
+  it('restores original colors for text marked over kept-natural media', () => {
+    // The page script marks text and icons sitting on a re-inverted photo or
+    // video so their colors match the natural media behind them.
+    expect(computedFilter(byId('overlay-text'), RULES)).toBe(REINVERT_FILTER);
+  });
+
+  it('does not re-invert overlay text when the page is already dark', () => {
+    const dark = jsdom(`<!DOCTYPE html>
+      <html hc="delumine-smart dynamic" looks-dark>
+        <body>
+          <p id="overlay-text" deluminate_overlay="1">Hero headline</p>
+        </body>
+      </html>`);
+    expect(computedFilter(dark.getElementById('overlay-text'), RULES)).toBe('');
   });
 });
 

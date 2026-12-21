@@ -347,6 +347,13 @@ html[hc*="delumine-smart"]:not([hc*="dynamic"][looks-dark]) body :is(
   filter: hue-rotate(180deg) invert(100%) !important;
 }
 
+/* Text and icons placed directly over photos or videos that were kept natural
+ * stay inverted, which puts light text on a bright photo. The page script
+ * marks those elements so their original colors come back. */
+html[hc*="delumine"]:not([hc*="dynamic"][looks-dark]) body [deluminate_overlay] {
+  filter: hue-rotate(180deg) invert(100%) !important;
+}
+
 /* For the -all variant, we still want to uninvert videos and iframes (but not images). */
 html[hc~="delumine-all"]:not([hc*="dynamic"][looks-dark]) :is(
 	embed:not([type$="pdf"]),
